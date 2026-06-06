@@ -16,7 +16,6 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
   bool isProcessing = false;
 
   final MobileScannerController cameraController = MobileScannerController(
-    detectionSpeed: DetectionSpeed.normal,
     facing: CameraFacing.back,
   );
 
@@ -29,15 +28,22 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
   Future<void> _markAttendance(String qrData) async {
     if (isProcessing) return;
 
-    // 🔥 දිනපතා වෙනස් වන QR ලොජික් එක
+    // 🔥 ස්කෑන් වුණ කෝඩ් එකේ අමතර හිස්තැන් (Spaces) තියෙනවා නම් අයින් කරනවා
+    String scannedCode = qrData.trim();
+
+    // අද දවසට අදාල QR කේතය මොකක්ද කියලා හදාගන්නවා
     String todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
     String expectedQR = "STAFF_SYNC_$todayDate";
 
+    // 🔴 මේකෙන් Console එකේ පෙන්වයි ඇත්තටම මොකක්ද ස්කෑන් වුණේ කියලා (Error එක හොයාගන්න ලේසියි)
+    print("------------------------------------------------");
+    print("Scanned QR  : '$scannedCode'");
+    print("Expected QR : '$expectedQR'");
+    print("------------------------------------------------");
+
     // QR එක අද දවසට අදාල එක නෙවෙයි නම් Expired කියනවා
-    if (qrData != expectedQR) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Invalid or Expired QR Code!"), backgroundColor: Colors.red)
-      );
+    if (scannedCode != expectedQR) {
+      _showSnackBar("Invalid or Expired QR Code!", Colors.redAccent);
       await Future.delayed(const Duration(seconds: 2));
       return;
     }
@@ -58,9 +64,7 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
         // --- CHECK IN LOGIC ---
         DocumentSnapshot doc = await attendanceRef.get();
         if (doc.exists) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("You have already checked in today!"), backgroundColor: Colors.orange)
-          );
+          _showSnackBar("You have already checked in today!", Colors.orange);
         } else {
           DocumentSnapshot userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
           String empName = userDoc['name'] ?? 'Employee';
@@ -76,63 +80,71 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
           });
 
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Check-In Successful!"), backgroundColor: Colors.green)
-          );
+          _showSnackBar("Check-In Successful!", Colors.green);
           Navigator.pop(context);
         }
       } else {
         // --- CHECK OUT LOGIC ---
         DocumentSnapshot doc = await attendanceRef.get();
         if (!doc.exists) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Please Check-In first!"), backgroundColor: Colors.red)
-          );
+          _showSnackBar("Please Check-In first!", Colors.redAccent);
         } else {
           var data = doc.data() as Map<String, dynamic>;
           if (data.containsKey('checkOutTime')) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("You have already checked out!"), backgroundColor: Colors.orange)
-            );
+            _showSnackBar("You have already checked out!", Colors.orange);
           } else {
             await attendanceRef.update({
               'checkOutTime': currentTime,
             });
 
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Check-Out Successful!"), backgroundColor: Colors.green)
-            );
+            _showSnackBar("Check-Out Successful!", Colors.green);
             Navigator.pop(context);
           }
         }
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: ${e.toString()}"), backgroundColor: Colors.red)
-      );
+      _showSnackBar("Error: ${e.toString()}", Colors.redAccent);
     } finally {
       if (mounted) setState(() { isProcessing = false; });
     }
   }
 
+  void _showSnackBar(String msg, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          backgroundColor: color,
+          behavior: SnackBarBehavior.floating,
+        )
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDarkMode ? Colors.white : Colors.black;
+    final iconColor = isDarkMode ? Colors.white : Colors.black87;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isCheckIn ? 'Scan to Check-In' : 'Scan to Check-Out', style: const TextStyle(color: Colors.white)),
-        backgroundColor: const Color(0xFF0D253F),
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text(
+            widget.isCheckIn ? 'Scan to Check-In' : 'Scan to Check-Out',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold)
+        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: IconThemeData(color: iconColor),
         actions: [
           IconButton(
-            color: Colors.white,
+            color: iconColor,
             icon: const Icon(Icons.flash_on),
             iconSize: 28.0,
             onPressed: () => cameraController.toggleTorch(),
           ),
           IconButton(
-            color: Colors.white,
+            color: iconColor,
             icon: const Icon(Icons.flip_camera_ios),
             iconSize: 28.0,
             onPressed: () => cameraController.switchCamera(),
@@ -158,7 +170,10 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
               width: 250,
               height: 250,
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.greenAccent, width: 4),
+                border: Border.all(
+                    color: widget.isCheckIn ? Colors.greenAccent : Colors.orangeAccent,
+                    width: 4
+                ),
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
@@ -170,10 +185,20 @@ class _AttendanceQRScreenState extends State<AttendanceQRScreen> {
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(
+                    color: isDarkMode ? Colors.black87 : Colors.white.withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      const BoxShadow(color: Colors.black26, blurRadius: 4, spreadRadius: 1)
+                    ]
+                ),
                 child: Text(
                   isProcessing ? "Processing..." : "Align QR code within the frame",
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: TextStyle(
+                      color: isDarkMode ? Colors.white : Colors.black,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500
+                  ),
                 ),
               ),
             ),

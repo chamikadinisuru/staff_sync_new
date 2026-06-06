@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "652804572554",
-    "project_id": "staff-sync-7767a",
-    "storage_bucket": "staff-sync-7767a.firebasestorage.app"
+    "project_number": "360135097045",
+    "project_id": "staff-sync-app-90840",
+    "storage_bucket": "staff-sync-app-90840.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:652804572554:android:d78ab682ae0b864494b473",
+        "mobilesdk_app_id": "1:360135097045:android:f06be028c27cea2660405c",
         "android_client_info": {
           "package_name": "com.example.staff_sync"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCxRW6FSj8DdrB74q8MoS0-QOibJr918Ss"
+          "current_key": "AIzaSyAmGWsu9tgkotSzlNFZW_gdWcBwHWXlONE"
         }
       ],
       "services": {

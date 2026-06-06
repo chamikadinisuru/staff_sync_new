@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'screens/dashboard/employee_dashboard.dart';
 import 'screens/profile/profile_screen.dart';
-// 🔥 History Screen එක Import කළා!
 import 'screens/employee/employee_history_screen.dart';
+// 🔥 අලුතින් හදපු Notices Screen එක Import කළා!
+import 'screens/employee/employee_notices_screen.dart';
 
 // Note: Other screens are temporarily commented out until they are created
-// import 'screens/employee/employee_announcement_screen.dart';
 // import 'screens/chat/chat_screen.dart';
 
 class MainNavigation extends StatefulWidget {
@@ -26,8 +26,8 @@ class _MainNavigationState extends State<MainNavigation> {
     // 🔥 Navigation බාර් එකේ පේජ් ලයිස්තුව
     final List<Widget> screens = [
       const EmployeeDashboard(),           // 0 - Home
-      const EmployeeHistoryScreen(),       // 1 - History (ලින්ක් කළා!)
-      const Center(child: Text("Notices Screen Coming Soon")), // 2 - Notices
+      const EmployeeHistoryScreen(),       // 1 - History
+      const EmployeeNoticesScreen(),       // 2 - Notices (🔥 අලුත් ස්ක්‍රීන් එක ලින්ක් කළා!)
       const Center(child: Text("Chat Screen Coming Soon")),    // 3 - Chat
       const ProfileScreen(),               // 4 - Profile
     ];

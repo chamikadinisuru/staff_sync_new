@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../themes/app_theme.dart'; // 🔥 Theme එක ඉම්පෝර්ට් කළා
+import '../../themes/app_theme.dart'; // 🔥 Theme import
 
 class DeleteUserScreen extends StatelessWidget {
   const DeleteUserScreen({Key? key}) : super(key: key);
 
-  // යූසර්ව මකන්න කලින් කන්ෆර්ම් කරන ෆන්ක්ෂන් එක
+  // erase users
   Future<void> _deleteUser(BuildContext context, String docId, String name) async {
     bool confirm = await showDialog(
       context: context,

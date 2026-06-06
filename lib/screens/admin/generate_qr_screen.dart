@@ -9,6 +9,10 @@ class GenerateQRScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    // 🔥 මෙන්න මේ කෑල්ල තමයි අලුතින් හැදුවේ (Scanner එක හොයන විදිහටම හැදුවා)
+    String qrData = "STAFF_SYNC_$todayDate";
+
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
@@ -38,22 +42,22 @@ class GenerateQRScreen extends StatelessWidget {
               ),
               const SizedBox(height: 40),
 
-              // 🔥 QR Code Container (Always White for scanning reliability)
+              // 🔥 QR Code Container
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Colors.white, // Keep white for contrast
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(color: isDarkMode ? Colors.black.withOpacity(0.5) : Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 10))
                   ],
                 ),
                 child: QrImageView(
-                  data: todayDate,
+                  data: qrData, // 🔥 හදපු අලුත් Data එක මෙතනට දුන්නා
                   version: QrVersions.auto,
                   size: 250.0,
                   backgroundColor: Colors.white,
-                  foregroundColor: Colors.black, // Always black QR on white background
+                  foregroundColor: Colors.black,
                 ),
               ),
               const SizedBox(height: 32),
