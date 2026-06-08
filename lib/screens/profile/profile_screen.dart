@@ -1,4 +1,4 @@
-import 'dart:convert'; // 🔥 Base64 වලට හරවන්න මේක ඕනේ
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,7 +13,10 @@ import 'help_support_screen.dart';
 import '../../themes/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({Key? key}) : super(key: key);
+  // 🔥 Dashboard එකෙන් එවන Navigation Function එක ගන්න Variable එකක් හැදුවා
+  final Function(Widget, String)? onOpenSubPage;
+
+  const ProfileScreen({Key? key, this.onOpenSubPage}) : super(key: key);
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -25,7 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String userName = "Loading...";
   String userEmail = "";
   String userRole = "";
-  String? profileImageBase64; // 🔥 Image එකේ Base64 Text එක සේව් කරගන්න variable එක
+  String? profileImageBase64;
   bool _isImageUploading = false;
 
   @override
@@ -44,7 +47,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           userEmail = user.email ?? "";
           userRole = doc['role'] ?? "Employee";
 
-          // 🔥 Database එකෙන් Base64 කෝඩ් එක ගන්නවා
           profileImageBase64 = (doc.data() as Map<String, dynamic>).containsKey('profileImageBase64')
               ? doc['profileImageBase64']
               : null;
@@ -53,10 +55,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // 🔥 පින්තූරය Base64 වලට කන්වර්ට් කරලා Firestore එකේම සේව් කරන Function එක
   Future<void> _pickAndUploadImage() async {
     final picker = ImagePicker();
-    // Database එකේ ඉඩ ඉතුරු කරන්න quality එක 30 දීලා, සයිස් එකත් අඩු කළා (Profile පින්තූරෙකට මේක හොඳටම ඇති)
     final pickedFile = await picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 30,
@@ -72,13 +72,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       User? user = _auth.currentUser;
       if (user == null) return;
 
-      // 1. පින්තූරය Bytes විදිහට කියවනවා
       Uint8List imageBytes = await pickedFile.readAsBytes();
-
-      // 2. ඒ Bytes ටික Base64 Text එකක් විදිහට කන්වර්ට් කරනවා
       String base64String = base64Encode(imageBytes);
 
-      // 3. ඒ Text එක කෙලින්ම Firestore Database එකේ User ගේ ඩේටා වලට සේව් කරනවා
       await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
         'profileImageBase64': base64String,
       });
@@ -102,6 +98,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  // 🔥 අලුත් Navigation ලොජික් එක (Web නම් Sidebar එකට යවනවා, Mobile නම් Full Screen යවනවා)
+  void _navigate(Widget screen, String title) {
+    if (MediaQuery.of(context).size.width >= 1100 && widget.onOpenSubPage != null) {
+      widget.onOpenSubPage!(screen, title); // Web Nested Navigation
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen)); // Mobile Full Screen
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
@@ -110,90 +115,96 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
+      appBar: MediaQuery.of(context).size.width < 1100 ? AppBar(
         title: Text('My Profile', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         iconTheme: IconThemeData(color: primaryTextColor),
-      ),
+      ) : null,
+
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          children: [
-            Center(
-              child: GestureDetector(
-                onTap: _isImageUploading ? null : _pickAndUploadImage,
-                child: Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 50,
-                      backgroundColor: isDarkMode ? AppColors.mainAccent.withOpacity(0.1) : Colors.blue.shade50,
-                      // 🔥 Base64 Text එක ආපහු පින්තූරයක් කරලා (Decode) පෙන්වනවා
-                      backgroundImage: profileImageBase64 != null
-                          ? MemoryImage(base64Decode(profileImageBase64!))
-                          : null,
-                      child: profileImageBase64 == null
-                          ? const Icon(Icons.person, size: 50, color: AppColors.mainAccent)
-                          : null,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                children: [
+                  if (MediaQuery.of(context).size.width >= 1100)
+                    const SizedBox(height: 20),
+
+                  Center(
+                    child: GestureDetector(
+                      onTap: _isImageUploading ? null : _pickAndUploadImage,
+                      child: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 50,
+                            backgroundColor: isDarkMode ? AppColors.mainAccent.withOpacity(0.1) : Colors.blue.shade50,
+                            backgroundImage: profileImageBase64 != null
+                                ? MemoryImage(base64Decode(profileImageBase64!))
+                                : null,
+                            child: profileImageBase64 == null
+                                ? const Icon(Icons.person, size: 50, color: AppColors.mainAccent)
+                                : null,
+                          ),
+                          if (_isImageUploading)
+                            Container(
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
+                              child: const Center(child: CircularProgressIndicator(color: Colors.white)),
+                            ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(color: AppColors.mainAccent, shape: BoxShape.circle),
+                              child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+                            ),
+                          )
+                        ],
+                      ),
                     ),
-                    if (_isImageUploading)
-                      Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.5),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
-                        ),
-                      ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(color: AppColors.mainAccent, shape: BoxShape.circle),
-                        child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
-                      ),
-                    )
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(userName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                  const SizedBox(height: 4),
+                  Text("${userRole.toUpperCase()} | $userEmail", style: TextStyle(fontSize: 13, color: secondaryTextColor)),
+                  const SizedBox(height: 32),
+
+                  // 🔥 කලින් Navigator.push වෙනුවට අපි අලුතින් හදපු _navigate function එක දානවා
+                  _buildMenuTile(context, 'Personal Information', Icons.person_outline, () {
+                    _navigate(const PersonalInfoScreen(), 'Personal Information');
+                  }),
+                  _buildMenuTile(context, 'Security & Passwords', Icons.lock_outline, () {
+                    _navigate(const ChangePasswordScreen(), 'Change Password');
+                  }),
+                  _buildMenuTile(context, 'Help & Support', Icons.help_outline, () {
+                    _navigate(const HelpSupportScreen(), 'Help & Support');
+                  }),
+
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      minimumSize: const Size(double.infinity, 50),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () async {
+                      await AuthService().signOut();
+                      if (!context.mounted) return;
+                      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
+                    },
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Logout', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Text(userName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: primaryTextColor)),
-            const SizedBox(height: 4),
-            Text("${userRole.toUpperCase()} | $userEmail", style: TextStyle(fontSize: 13, color: secondaryTextColor)),
-            const SizedBox(height: 32),
-
-            _buildMenuTile(context, 'Personal Information', Icons.person_outline, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalInfoScreen()));
-            }),
-            _buildMenuTile(context, 'Security & Passwords', Icons.lock_outline, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen()));
-            }),
-            _buildMenuTile(context, 'Help & Support', Icons.help_outline, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportScreen()));
-            }),
-
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                await AuthService().signOut();
-                if (!context.mounted) return;
-                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (route) => false);
-              },
-              icon: const Icon(Icons.logout),
-              label: const Text('Logout', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
+          ),
         ),
       ),
     );

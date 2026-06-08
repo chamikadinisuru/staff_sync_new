@@ -13,68 +13,87 @@ class ManageUsersScreen extends StatelessWidget {
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
+    // 🔥 Web ද Mobile ද කියලා අඳුරගන්නවා
+    double screenWidth = MediaQuery.of(context).size.width;
+    bool isWebScreen = screenWidth >= 1100;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
+      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ (Main Dashboard එකේ Header එක තියෙන නිසා)
+      appBar: !isWebScreen ? AppBar(
         title: Text('Manage Users', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         iconTheme: IconThemeData(color: primaryTextColor),
-      ),
+      ) : null,
+
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildActionCard(context, 'Add New User', 'Create a new employee account', Icons.person_add, Colors.green, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
-            }),
-            _buildActionCard(context, 'Delete / Remove Users', 'Remove an employee from the system', Icons.person_remove, Colors.redAccent, () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteUserScreen()));
-            }),
-            const SizedBox(height: 32),
-            Text('Current System Users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
-            const SizedBox(height: 16),
+        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox පාවිච්චි කරනවා
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800), // උපරිම පළල 800යි
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isWebScreen) const SizedBox(height: 20), // Web එකට උඩින් පොඩි ඉඩක්
 
-            StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('users').snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return Text("No users found.", style: TextStyle(color: secondaryTextColor));
-                }
+                  // 🔥 Action Buttons
+                  _buildActionCard(context, 'Add New User', 'Create a new employee account', Icons.person_add, Colors.green, () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
+                  }),
+                  _buildActionCard(context, 'Delete / Remove Users', 'Remove an employee from the system', Icons.person_remove, Colors.redAccent, () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteUserScreen()));
+                  }),
 
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: snapshot.data!.docs.length,
-                  itemBuilder: (context, index) {
-                    var user = snapshot.data!.docs[index].data() as Map<String, dynamic>;
-                    String name = user['name'] ?? 'Unknown';
-                    String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+                  const SizedBox(height: 32),
+                  Text('Current System Users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                  const SizedBox(height: 16),
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05)),
-                      ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: isDarkMode ? Colors.grey.shade800 : Colors.blueGrey.shade50,
-                          child: Text(initial, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold)),
-                        ),
-                        title: Text(name, style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
-                        subtitle: Text("${user['email']}\nID: ${user['employeeId']} | Role: ${user['role']}", style: TextStyle(fontSize: 12, color: secondaryTextColor)),
-                        isThreeLine: true,
-                      ),
-                    );
-                  },
-                );
-              },
+                  // 🔥 Users List
+                  StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance.collection('users').snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                        return Text("No users found.", style: TextStyle(color: secondaryTextColor));
+                      }
+
+                      return ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: snapshot.data!.docs.length,
+                        itemBuilder: (context, index) {
+                          var user = snapshot.data!.docs[index].data() as Map<String, dynamic>;
+                          String name = user['name'] ?? 'Unknown';
+                          String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05)),
+                            ),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: isDarkMode ? Colors.grey.shade800 : Colors.blueGrey.shade50,
+                                child: Text(initial, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold)),
+                              ),
+                              title: Text(name, style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                              subtitle: Text("${user['email']}\nID: ${user['employeeId']} | Role: ${user['role']}", style: TextStyle(fontSize: 12, color: secondaryTextColor)),
+                              isThreeLine: true,
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // 🔥 Firebase Auth එක Import කරා
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({Key? key}) : super(key: key);
@@ -18,7 +18,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureConfirm = true;
-  bool _isLoading = false; // 🔥 Loading state එක පාලනය කරන්න
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -28,13 +28,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
-  // 🔥 Firebase Password Update Function එක
+  // 🔥 Firebase Password Update Function (NO CHANGES)
   Future<void> _updatePassword() async {
     final currentPassword = _currentPasswordController.text.trim();
     final newPassword = _newPasswordController.text.trim();
     final confirmPassword = _confirmPasswordController.text.trim();
 
-    // 1. Basic Validation (හිස්ව තියෙනවද, පාස්වර්ඩ් සමානද බලනවා)
     if (currentPassword.isEmpty || newPassword.isEmpty || confirmPassword.isEmpty) {
       _showSnackBar('Please fill all fields', Colors.redAccent);
       return;
@@ -44,29 +43,26 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
-    setState(() { _isLoading = true; }); // Loading පටන් ගන්නවා
+    setState(() { _isLoading = true; });
 
     try {
       User? user = FirebaseAuth.instance.currentUser;
 
       if (user != null && user.email != null) {
-        // 2. Re-authenticate (පරණ පාස්වර්ඩ් එක දීලා කන්ෆර්ම් කරනවා)
         AuthCredential credential = EmailAuthProvider.credential(
           email: user.email!,
           password: currentPassword,
         );
         await user.reauthenticateWithCredential(credential);
 
-        // 3. Update Password (අලුත් එක අප්ඩේට් කරනවා)
         await user.updatePassword(newPassword);
 
         _showSnackBar('Password updated successfully! 🎉', Colors.green);
 
         if (!context.mounted) return;
-        Navigator.pop(context); // වැඩේ හරි ගියාම පේජ් එකෙන් Back වෙනවා
+        Navigator.pop(context);
       }
     } on FirebaseAuthException catch (e) {
-      // 4. Error Handling (වැරදි පාස්වර්ඩ් දුන්නොත්)
       String errorMessage = 'An error occurred. Please try again.';
       if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
         errorMessage = 'Your current password is incorrect.';
@@ -77,11 +73,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     } catch (e) {
       _showSnackBar('Something went wrong.', Colors.redAccent);
     } finally {
-      if (mounted) setState(() { _isLoading = false; }); // Loading නවත්තනවා
+      if (mounted) setState(() { _isLoading = false; });
     }
   }
 
-  // පොඩි මැසේජ් පෙන්නන්න හදපු ෆන්ක්ෂන් එක
   void _showSnackBar(String msg, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -96,8 +91,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
+    // 🔥 Screen width එක මනිනවා Responsive කරන්න
+    double screenWidth = MediaQuery.of(context).size.width;
+    bool isWebScreen = screenWidth >= 1100;
+
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ
+      appBar: !isWebScreen ? AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
         leading: IconButton(
@@ -111,85 +112,95 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               fontWeight: FontWeight.bold
           ),
         ),
-      ),
+      ) : null,
+
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Change Your Password',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: isDarkMode ? Colors.white : Colors.black,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'To ensure your account is safe, please enter your current password before setting a new one.',
-              style: TextStyle(
-                  color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
-                  fontSize: 14
-              ),
-            ),
-            const SizedBox(height: 30),
+        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox දානවා
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600), // Max width එක 600යි
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isWebScreen) const SizedBox(height: 20),
 
-            _buildPasswordField(
-              controller: _currentPasswordController,
-              hintText: 'Current Password',
-              icon: Icons.lock_outline,
-              obscureText: _obscureCurrent,
-              isDarkMode: isDarkMode,
-              onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
-            ),
-            const SizedBox(height: 20),
-
-            _buildPasswordField(
-              controller: _newPasswordController,
-              hintText: 'New Password',
-              icon: Icons.restore,
-              obscureText: _obscureNew,
-              isDarkMode: isDarkMode,
-              onToggle: () => setState(() => _obscureNew = !_obscureNew),
-            ),
-            const SizedBox(height: 20),
-
-            _buildPasswordField(
-              controller: _confirmPasswordController,
-              hintText: 'Confirm New Password',
-              icon: Icons.lock_clock_outlined,
-              obscureText: _obscureConfirm,
-              isDarkMode: isDarkMode,
-              onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
-            ),
-            const SizedBox(height: 30),
-
-            // 🔥 Update Password Button එකට Function එක ලින්ක් කරා
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _updatePassword,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF3F63F6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                  Text(
+                    'Change Your Password',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: isDarkMode ? Colors.white : Colors.black,
+                    ),
                   ),
-                  disabledBackgroundColor: const Color(0xFF3F63F6).withOpacity(0.5),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                    height: 24, width: 24,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)
-                )
-                    : const Text(
-                  'Update Password',
-                  style: TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold),
-                ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'To ensure your account is safe, please enter your current password before setting a new one.',
+                    style: TextStyle(
+                        color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
+                        fontSize: 14
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+
+                  _buildPasswordField(
+                    controller: _currentPasswordController,
+                    hintText: 'Current Password',
+                    icon: Icons.lock_outline,
+                    obscureText: _obscureCurrent,
+                    isDarkMode: isDarkMode,
+                    onToggle: () => setState(() => _obscureCurrent = !_obscureCurrent),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildPasswordField(
+                    controller: _newPasswordController,
+                    hintText: 'New Password',
+                    icon: Icons.restore,
+                    obscureText: _obscureNew,
+                    isDarkMode: isDarkMode,
+                    onToggle: () => setState(() => _obscureNew = !_obscureNew),
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildPasswordField(
+                    controller: _confirmPasswordController,
+                    hintText: 'Confirm New Password',
+                    icon: Icons.lock_clock_outlined,
+                    obscureText: _obscureConfirm,
+                    isDarkMode: isDarkMode,
+                    onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                  ),
+                  const SizedBox(height: 30),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _updatePassword,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF3F63F6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        disabledBackgroundColor: const Color(0xFF3F63F6).withOpacity(0.5),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                          height: 24, width: 24,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)
+                      )
+                          : const Text(
+                        'Update Password',
+                        style: TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

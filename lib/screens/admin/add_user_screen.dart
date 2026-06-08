@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
+import '../../themes/app_theme.dart';
 
 class AddUserScreen extends StatefulWidget {
   const AddUserScreen({Key? key}) : super(key: key);
@@ -16,7 +17,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
   final TextEditingController _empIdController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  String _selectedRole = 'Employee'; // Default Role එක
+  String _selectedRole = 'Employee';
   bool _isLoading = false;
 
   @override
@@ -71,108 +72,145 @@ class _AddUserScreenState extends State<AddUserScreen> {
 
   @override
   Widget build(BuildContext context) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+
+    // 🔥 Web ද Mobile ද කියලා අඳුරගන්නවා
+    double screenWidth = MediaQuery.of(context).size.width;
+    bool isWebScreen = screenWidth >= 1100;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add New Staff User', style: TextStyle(color: Colors.white)),
-        backgroundColor: const Color(0xFF0D253F),
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ (Main Dashboard එකේ Header එක තියෙන නිසා)
+      appBar: !isWebScreen ? AppBar(
+        title: Text('Add New Staff User', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        iconTheme: IconThemeData(color: primaryTextColor),
+      ) : null,
+
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Employee ID (Auto-Generated)', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _empIdController,
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Colors.grey.withOpacity(0.1),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
+          : SingleChildScrollView(
+        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox පාවිච්චි කරනවා
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600), // උපරිම පළල 600යි
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isWebScreen) const SizedBox(height: 20), // Web එකට උඩින් පොඩි ඉඩක්
 
-                const Text('Full Name', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _nameController,
-                  validator: (val) => val!.isEmpty ? 'Enter full name' : null,
-                  decoration: InputDecoration(
-                    hintText: 'John Doe',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
+                    if (isWebScreen)
+                      Text('Add New Staff User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    if (isWebScreen) const SizedBox(height: 24),
 
-                const Text('Email Address', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (val) => val!.isEmpty ? 'Enter email address' : null,
-                  decoration: InputDecoration(
-                    hintText: 'example@gmail.com',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                const Text('System Role', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: _selectedRole,
-                  items: ['Employee', 'Admin'].map((role) {
-                    return DropdownMenuItem(value: role, child: Text(role));
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() {
-                      _selectedRole = val!;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                const Text('Temporary Password (Auto-Generated)', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _passwordController,
-                  readOnly: true,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Colors.grey.withOpacity(0.1),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.refresh),
-                      onPressed: _generateAutomaticDetails,
+                    Text('Employee ID (Auto-Generated)', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _empIdController,
+                      readOnly: true,
+                      style: TextStyle(color: primaryTextColor),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: isDarkMode ? Colors.white10 : Colors.grey.withOpacity(0.1),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 30),
+                    const SizedBox(height: 20),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D253F),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    Text('Full Name', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _nameController,
+                      style: TextStyle(color: primaryTextColor),
+                      validator: (val) => val!.isEmpty ? 'Enter full name' : null,
+                      decoration: InputDecoration(
+                        hintText: 'John Doe',
+                        hintStyle: TextStyle(color: Colors.grey.shade500),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.mainAccent, width: 2)),
+                      ),
                     ),
-                    onPressed: _registerUser,
-                    child: const Text('Register & Save User', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
+                    const SizedBox(height: 20),
+
+                    Text('Email Address', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      style: TextStyle(color: primaryTextColor),
+                      validator: (val) => val!.isEmpty ? 'Enter email address' : null,
+                      decoration: InputDecoration(
+                        hintText: 'example@gmail.com',
+                        hintStyle: TextStyle(color: Colors.grey.shade500),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.mainAccent, width: 2)),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    Text('System Role', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: _selectedRole,
+                      dropdownColor: Theme.of(context).cardColor,
+                      style: TextStyle(color: primaryTextColor),
+                      items: ['Employee', 'Admin'].map((role) {
+                        return DropdownMenuItem(value: role, child: Text(role));
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedRole = val!;
+                        });
+                      },
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDarkMode ? Colors.white24 : Colors.grey.shade300)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.mainAccent, width: 2)),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    Text('Temporary Password (Auto-Generated)', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _passwordController,
+                      readOnly: true,
+                      style: TextStyle(color: primaryTextColor),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: isDarkMode ? Colors.white10 : Colors.grey.withOpacity(0.1),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.refresh),
+                          onPressed: _generateAutomaticDetails,
+                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 55,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.mainAccent,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: _registerUser,
+                        child: const Text('Register & Save User', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

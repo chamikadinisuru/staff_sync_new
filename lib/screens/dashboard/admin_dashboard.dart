@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // 🔥 Live Database එකට කනෙක්ට් වෙන්න
+import 'package:intl/intl.dart'; // 🔥 අද දවස ගන්න
+
 import '../auth/login_screen.dart';
 import '../admin/admin_attendance_screen.dart';
 import '../admin/manage_users_screen.dart';
@@ -18,158 +21,166 @@ class AdminDashboard extends StatefulWidget {
 
 class _AdminDashboardState extends State<AdminDashboard> {
   int _currentIndex = 0;
+  bool _isSidebarExtended = true;
 
-  Widget _buildDashboardContent() {
-    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
-    Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+  // Nested Navigation වලට ඕනේ කරන Variables
+  Widget? _currentSubPage;
+  String? _subPageTitle;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _buildStatCard('Total Staff', '45', Icons.people, AppColors.mainAccent)),
-              const SizedBox(width: 16),
-              Expanded(child: _buildStatCard('Present', '38', Icons.check_circle, AppColors.tealAccent)),
-            ],
-          ),
-          const SizedBox(height: 32),
-          Text('Quick Actions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
-          const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 16,
-            childAspectRatio: 2.5,
-            children: [
-              _buildActionButton('Manage Users', Icons.manage_accounts, AppColors.mainAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManageUsersScreen()))),
-              _buildActionButton('Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GenerateQRScreen()))),
-              _buildActionButton('Leave Requests', Icons.event_note, AppColors.magentaAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminLeaveRequestsScreen()))),
-              _buildActionButton('Daily Status', Icons.fact_check, AppColors.tealAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminDailyStatusScreen(initialIndex: 0)))),
-              _buildActionButton('Reports', Icons.assessment, AppColors.orangeAccent, () => _showMsg('Reports Screen Coming Soon!')),
-              _buildActionButton('Live Track', Icons.location_on, Colors.redAccent, () => _showMsg('Live Track Screen Coming Soon!')),
-            ],
-          ),
-          const SizedBox(height: 32),
-          Text('Recent Check-ins (Live)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
-          const SizedBox(height: 16),
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 3,
-            itemBuilder: (context, index) {
-              bool isCheckedOut = index == 1;
-              String name = index == 0 ? "Chamika" : (index == 1 ? "Kasun" : "Nimal");
-              String empId = "EMP-00${index + 1}";
-              String checkIn = "08:${30 + index} AM";
-              String checkOut = "05:${15 + index} PM";
-              Color statusColor = isCheckedOut ? AppColors.magentaAccent : AppColors.tealAccent;
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: statusColor.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(isCheckedOut ? Icons.logout : Icons.login, color: statusColor),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('$name ($empId)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: primaryTextColor)),
-                          const SizedBox(height: 4),
-                          Text(isCheckedOut ? 'In: $checkIn  |  Out: $checkOut' : 'Checked in at $checkIn', style: TextStyle(fontSize: 13, color: secondaryTextColor)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
+  void _changeMainPage(int index) {
+    setState(() {
+      _currentIndex = index;
+      _currentSubPage = null;
+      _subPageTitle = null;
+    });
   }
 
-  void _showMsg(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-
-  Widget _buildStatCard(String title, String val, IconData icon, Color iconColor) {
-    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: iconColor.withOpacity(0.1), shape: BoxShape.circle), child: Icon(icon, color: iconColor)),
-        const SizedBox(height: 16),
-        Text(val, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
-        Text(title, style: TextStyle(fontSize: 14, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
-      ]),
-    );
+  void _openSubPage(Widget page, String title) {
+    setState(() {
+      _currentSubPage = page;
+      _subPageTitle = title;
+    });
   }
 
-  Widget _buildActionButton(String title, IconData icon, Color iconColor, VoidCallback onTap) {
-    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-          backgroundColor: Theme.of(context).cardColor,
-          foregroundColor: isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          padding: const EdgeInsets.symmetric(horizontal: 12)
-      ),
-      onPressed: onTap,
-      child: Row(children: [Icon(icon, size: 20, color: iconColor), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))]),
-    );
+  void _closeSubPage() {
+    setState(() {
+      _currentSubPage = null;
+      _subPageTitle = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    double screenWidth = MediaQuery.of(context).size.width;
+    bool isLargeWebScreen = screenWidth > 1100;
 
-    final List<Widget> pages = [
-      _buildDashboardContent(),
-      const AdminAttendanceScreen(),
-      const AdminAnnouncementsScreen(),
-      const Center(child: Text('Chat / Reports Page (Coming Soon)')),
-      const ProfileScreen(),
+    final List<Widget> mainPages = [
+      _WebDashboardContent(onOpenSubPage: _openSubPage), // Index 0: Overview (Live)
+      const AdminAttendanceScreen(), // Index 1
+      const AdminAnnouncementsScreen(), // Index 2
+      const Center(child: Text('Chat / Reports Page (Coming Soon)')), // Index 3
+      ProfileScreen(onOpenSubPage: _openSubPage), // Index 4
     ];
 
-    String appBarTitle = _currentIndex == 0 ? 'Admin Dashboard' : (_currentIndex == 2 ? 'Announcements' : '');
+    String appBarTitle = _subPageTitle ?? (_currentIndex == 0 ? 'Admin Overview' : (_currentIndex == 2 ? 'Announcements' : (_currentIndex == 4 ? 'My Profile' : 'Staff Sync Admin')));
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: (_currentIndex == 0 || _currentIndex == 2) ? AppBar(
-        title: Text(appBarTitle, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold)),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        iconTheme: IconThemeData(color: primaryTextColor),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.logout, color: primaryTextColor),
-            onPressed: () {
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
-            },
+      body: Row(
+        children: [
+          // 1. Permanent Sidebar (Web එකට)
+          if (isLargeWebScreen)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              width: _isSidebarExtended ? 250 : 80,
+              decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  border: Border(right: BorderSide(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05)))
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    height: 80,
+                    padding: const EdgeInsets.all(16),
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        Icon(Icons.diversity_3, color: AppColors.mainAccent, size: 28),
+                        if (_isSidebarExtended) const SizedBox(width: 12),
+                        if (_isSidebarExtended) Text('Staff Sync', style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 18)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      children: [
+                        _buildSidebarTile(0, 'Overview', Icons.dashboard),
+                        _buildSidebarTile(1, 'Attendance', Icons.co_present),
+                        _buildSidebarTile(2, 'Announces', Icons.campaign),
+                        _buildSidebarTile(3, 'Chat Portal', Icons.chat),
+                        _buildSidebarTile(4, 'My Settings', Icons.settings),
+                      ],
+                    ),
+                  ),
+                  Divider(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05)),
+                  IconButton(
+                    icon: Icon(_isSidebarExtended ? Icons.arrow_back_ios : Icons.arrow_forward_ios, size: 16),
+                    onPressed: () => setState(() => _isSidebarExtended = !_isSidebarExtended),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+
+          // 2. Header & Main Content Area
+          Expanded(
+            child: Column(
+              children: [
+                // TOP BAR (Header)
+                Container(
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    border: Border(bottom: BorderSide(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05))),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    children: [
+                      if (_currentSubPage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: _closeSubPage,
+                          ),
+                        ),
+                      Text(appBarTitle, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 20)),
+                      const Spacer(),
+                      IconButton(icon: Icon(Icons.search, color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400), onPressed: () {}),
+                      IconButton(icon: Icon(Icons.notifications_none, color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400), onPressed: () {}),
+                      const SizedBox(width: 16),
+                      CircleAvatar(backgroundColor: AppColors.mainAccent.withOpacity(0.1), child: Icon(Icons.person_outline, color: AppColors.mainAccent, size: 20)),
+                      const SizedBox(width: 10),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Admin User', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                          Text('System Administrator', style: TextStyle(fontSize: 12, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                        ],
+                      ),
+                      const SizedBox(width: 24),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginScreen())),
+                        icon: const Icon(Icons.logout, size: 16),
+                        label: const Text('Logout'),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // MAIN CONTENT
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: _currentSubPage ?? mainPages[_currentIndex],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
-      ) : null,
-      body: pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
+      ),
+
+      // Mobile Bottom Navigation
+      bottomNavigationBar: !isLargeWebScreen
+          ? BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: _changeMainPage,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Theme.of(context).cardColor,
         selectedItemColor: AppColors.mainAccent,
@@ -180,6 +191,264 @@ class _AdminDashboardState extends State<AdminDashboard> {
           BottomNavigationBarItem(icon: Icon(Icons.campaign), label: 'Announces'),
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chat'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+        ],
+      )
+          : null,
+    );
+  }
+
+  Widget _buildSidebarTile(int index, String title, IconData icon) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    bool isSelected = _currentIndex == index && _currentSubPage == null;
+
+    return ListTile(
+      selected: isSelected,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      leading: Icon(icon, color: isSelected ? AppColors.mainAccent : (isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400)),
+      title: _isSidebarExtended ? Text(title, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? AppColors.mainAccent : (isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight))) : null,
+      onTap: () => _changeMainPage(index),
+      tileColor: isSelected ? AppColors.mainAccent.withOpacity(0.1) : Colors.transparent,
+    );
+  }
+}
+
+// ====================================================================================
+// 🔥 REAL-TIME LIVE DASHBOARD CONTENT (දැන් ඔක්කොම ඩේටා එන්නේ Database එකෙන්)
+// ====================================================================================
+class _WebDashboardContent extends StatelessWidget {
+  final Function(Widget, String) onOpenSubPage;
+
+  const _WebDashboardContent({required this.onOpenSubPage});
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+
+    // 🔥 අද දවස ගණනය කිරීම (අදට විතරක් අදාල QR Attendance ගන්න)
+    String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    // 1. 🔥 Total Staff Stream (ඔක්කොම සේවකයෝ ගාණ)
+    return StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').snapshots(),
+        builder: (context, userSnapshot) {
+
+          int totalStaff = userSnapshot.hasData ? userSnapshot.data!.docs.length : 0;
+
+          // ID එකෙන් නම හොයාගන්න Map එකක්
+          Map<String, String> userMap = {};
+          if (userSnapshot.hasData) {
+            for (var doc in userSnapshot.data!.docs) {
+              userMap[doc.id] = (doc.data() as Map<String, dynamic>)['name'] ?? 'Unknown';
+            }
+          }
+
+          // 2. 🔥 Present Today & Live Feed Stream (අද දවසේ QR Attendance)
+          return StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance.collection('attendance').where('date', isEqualTo: today).snapshots(),
+              builder: (context, attSnapshot) {
+
+                // 🔥 අද ඇවිත් තියෙන ගාණ (QR ස්කෑන් කරපු ගාණ)
+                int presentToday = attSnapshot.hasData ? attSnapshot.data!.docs.length : 0;
+                var attendanceRecords = attSnapshot.hasData ? attSnapshot.data!.docs : [];
+
+                // 3. 🔥 Leave Requests Stream (Pending නිවාඩු ඉල්ලීම් විතරක්)
+                return StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance.collection('leaves').where('status', isEqualTo: 'Pending').snapshots(),
+                    builder: (context, leaveSnapshot) {
+
+                      int pendingLeaves = leaveSnapshot.hasData ? leaveSnapshot.data!.docs.length : 0;
+
+                      // 4. 🔥 Active Announcements Stream
+                      return StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance.collection('announcements').snapshots(),
+                          builder: (context, announceSnapshot) {
+
+                            int activeAnnouncements = announceSnapshot.hasData ? announceSnapshot.data!.docs.length : 0;
+
+                            return SingleChildScrollView(
+                              padding: const EdgeInsets.all(32.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Welcome, Admin 👋', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                                  const SizedBox(height: 8),
+                                  Text('Here is your organization overview at a glance.', style: TextStyle(color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                                  const SizedBox(height: 40),
+
+                                  // 🔥 දැන් මේ කාඩ් 4ටම ඩේටා එන්නේ Database එකෙන්!
+                                  LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        int crossAxisCount = constraints.maxWidth > 1000 ? 4 : (constraints.maxWidth > 600 ? 2 : 1);
+                                        return GridView.count(
+                                          crossAxisCount: crossAxisCount,
+                                          shrinkWrap: true,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          mainAxisSpacing: 24,
+                                          crossAxisSpacing: 24,
+                                          childAspectRatio: crossAxisCount == 4 ? 2 : 2.5,
+                                          children: [
+                                            _buildStatCard(context, 'Total Staff', totalStaff.toString().padLeft(2, '0'), Icons.people, AppColors.mainAccent),
+                                            _buildStatCard(context, 'Present Today', presentToday.toString().padLeft(2, '0'), Icons.check_circle, AppColors.tealAccent),
+                                            _buildStatCard(context, 'Leave Requests', pendingLeaves.toString().padLeft(2, '0'), Icons.event_note, AppColors.magentaAccent),
+                                            _buildStatCard(context, 'Active Announcements', activeAnnouncements.toString().padLeft(2, '0'), Icons.campaign, AppColors.purpleAccent),
+                                          ],
+                                        );
+                                      }
+                                  ),
+                                  const SizedBox(height: 40),
+
+                                  // SECOND ROW
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      // Quick Actions Card
+                                      Expanded(
+                                        flex: 2,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(24),
+                                          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text('System Functions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                                              const SizedBox(height: 20),
+                                              LayoutBuilder(
+                                                  builder: (context, constraints) {
+                                                    return GridView.count(
+                                                      crossAxisCount: constraints.maxWidth > 500 ? 3 : 2,
+                                                      shrinkWrap: true,
+                                                      physics: const NeverScrollableScrollPhysics(),
+                                                      mainAxisSpacing: 16,
+                                                      crossAxisSpacing: 16,
+                                                      childAspectRatio: 2.2,
+                                                      children: [
+                                                        _buildActionButton(context, 'Manage Users', Icons.manage_accounts, AppColors.mainAccent, () => onOpenSubPage(const ManageUsersScreen(), 'Manage Users')),
+                                                        _buildActionButton(context, 'Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => onOpenSubPage(const GenerateQRScreen(), 'Generate QR Code')),
+                                                        _buildActionButton(context, 'Leave Requests', Icons.event_note, AppColors.magentaAccent, () => onOpenSubPage(const AdminLeaveRequestsScreen(), 'Leave Requests')),
+                                                        _buildActionButton(context, 'Daily Status', Icons.fact_check, AppColors.tealAccent, () => onOpenSubPage(const AdminDailyStatusScreen(initialIndex: 0), 'Daily Status')),
+                                                        _buildActionButton(context, 'Reports', Icons.assessment, AppColors.orangeAccent, () => _showMsg(context, 'Reports Screen Coming Soon!')),
+                                                        _buildActionButton(context, 'Live Track', Icons.location_on, Colors.redAccent, () => _showMsg(context, 'Live Track Screen Coming Soon!')),
+                                                      ],
+                                                    );
+                                                  }
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 32),
+
+                                      // 🔥 REAL-TIME Live Activity Feed (මේකත් Database එකෙන් Live වැඩ)
+                                      Expanded(
+                                        flex: 1,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(24),
+                                          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text('Live Activity Feed', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
+                                              const SizedBox(height: 20),
+
+                                              if (attendanceRecords.isEmpty)
+                                                Padding(
+                                                  padding: const EdgeInsets.all(16.0),
+                                                  child: Text("No activity recorded today yet.", style: TextStyle(color: isDarkMode ? Colors.white54 : Colors.black54)),
+                                                )
+                                              else
+                                                ListView.builder(
+                                                  shrinkWrap: true,
+                                                  physics: const NeverScrollableScrollPhysics(),
+                                                  itemCount: attendanceRecords.length > 5 ? 5 : attendanceRecords.length,
+                                                  itemBuilder: (context, index) {
+                                                    var data = attendanceRecords[index].data() as Map<String, dynamic>;
+                                                    String uid = data['userId'] ?? '';
+                                                    String name = userMap[uid] ?? 'Unknown';
+                                                    String checkIn = data['checkInTime'] ?? '--:--';
+                                                    String checkOut = data['checkOutTime'] ?? '--:--';
+                                                    bool isCheckedOut = checkOut != '--:--' && checkOut.isNotEmpty;
+
+                                                    return _buildLiveCheckInListTile(context, name, checkIn, checkOut, isCheckedOut);
+                                                  },
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                      );
+                    }
+                );
+              }
+          );
+        }
+    );
+  }
+
+  void _showMsg(BuildContext context, String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Widget _buildStatCard(BuildContext context, String title, String val, IconData icon, Color iconColor) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: iconColor.withOpacity(0.1), shape: BoxShape.circle), child: Icon(icon, color: iconColor, size: 28)),
+          const SizedBox(width: 20),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(val, style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+            const SizedBox(height: 4),
+            Text(title, style: TextStyle(fontSize: 14, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton(BuildContext context, String title, IconData icon, Color iconColor, VoidCallback onTap) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+          backgroundColor: isDarkMode ? Colors.black26 : Colors.blue.shade50,
+          foregroundColor: isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF0D253F),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16)
+      ),
+      onPressed: onTap,
+      child: Row(children: [Icon(icon, size: 20, color: iconColor), const SizedBox(width: 10), Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))]),
+    );
+  }
+
+  Widget _buildLiveCheckInListTile(BuildContext context, String name, String checkIn, String checkOut, bool isCheckedOut) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    Color statusColor = isCheckedOut ? AppColors.magentaAccent : AppColors.tealAccent;
+    String timeToShow = isCheckedOut ? checkOut : checkIn;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: isDarkMode ? Colors.white.withOpacity(0.05) : Colors.grey.shade100, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(isCheckedOut ? Icons.logout : Icons.login, color: statusColor, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column( crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: TextStyle(fontWeight: FontWeight.bold, color: isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+              const SizedBox(height: 2),
+              Text(isCheckedOut ? 'Checked Out at $timeToShow' : 'Checked In at $timeToShow', style: TextStyle(fontSize: 12, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+            ]),
+          ),
+          const Text('Today', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ],
       ),
     );
