@@ -1,6 +1,9 @@
+import 'dart:convert'; // 🔥 Base64 Decode කරන්න
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // 🔥 Live Database එකට කනෙක්ට් වෙන්න
-import 'package:intl/intl.dart'; // 🔥 අද දවස ගන්න
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // 🔥 Current User ගන්න
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../auth/login_screen.dart';
 import '../admin/admin_attendance_screen.dart';
@@ -11,6 +14,7 @@ import '../admin/admin_leave_requests_screen.dart';
 import '../admin/admin_daily_status_screen.dart';
 import '../admin/admin_announcements_screen.dart';
 import '../../themes/app_theme.dart';
+import '../../providers/theme_provider.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({Key? key}) : super(key: key);
@@ -23,7 +27,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
   int _currentIndex = 0;
   bool _isSidebarExtended = true;
 
-  // Nested Navigation වලට ඕනේ කරන Variables
   Widget? _currentSubPage;
   String? _subPageTitle;
 
@@ -51,17 +54,18 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = Provider.of<ThemeProvider>(context);
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     double screenWidth = MediaQuery.of(context).size.width;
     bool isLargeWebScreen = screenWidth > 1100;
 
     final List<Widget> mainPages = [
-      _WebDashboardContent(onOpenSubPage: _openSubPage), // Index 0: Overview (Live)
-      const AdminAttendanceScreen(), // Index 1
-      const AdminAnnouncementsScreen(), // Index 2
-      const Center(child: Text('Chat / Reports Page (Coming Soon)')), // Index 3
-      ProfileScreen(onOpenSubPage: _openSubPage), // Index 4
+      _WebDashboardContent(onOpenSubPage: _openSubPage),
+      const AdminAttendanceScreen(),
+      const AdminAnnouncementsScreen(),
+      const Center(child: Text('Chat / Reports Page (Coming Soon)')),
+      ProfileScreen(onOpenSubPage: _openSubPage),
     ];
 
     String appBarTitle = _subPageTitle ?? (_currentIndex == 0 ? 'Admin Overview' : (_currentIndex == 2 ? 'Announcements' : (_currentIndex == 4 ? 'My Profile' : 'Staff Sync Admin')));
@@ -70,7 +74,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Row(
         children: [
-          // 1. Permanent Sidebar (Web එකට)
           if (isLargeWebScreen)
             AnimatedContainer(
               duration: const Duration(milliseconds: 300),
@@ -115,11 +118,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ),
             ),
 
-          // 2. Header & Main Content Area
           Expanded(
             child: Column(
               children: [
-                // TOP BAR (Header)
                 Container(
                   height: 80,
                   decoration: BoxDecoration(
@@ -139,19 +140,66 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         ),
                       Text(appBarTitle, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 20)),
                       const Spacer(),
-                      IconButton(icon: Icon(Icons.search, color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400), onPressed: () {}),
+
+                      IconButton(
+                          icon: Icon(
+                              isDarkMode ? Icons.light_mode : Icons.dark_mode,
+                              color: isDarkMode ? Colors.orangeAccent : Colors.grey.shade600
+                          ),
+                          onPressed: () {
+                            themeProvider.toggleTheme();
+                          }
+                      ),
+
                       IconButton(icon: Icon(Icons.notifications_none, color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400), onPressed: () {}),
                       const SizedBox(width: 16),
-                      CircleAvatar(backgroundColor: AppColors.mainAccent.withOpacity(0.1), child: Icon(Icons.person_outline, color: AppColors.mainAccent, size: 20)),
-                      const SizedBox(width: 10),
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Admin User', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
-                          Text('System Administrator', style: TextStyle(fontSize: 12, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
-                        ],
+
+                      // 🔥 ඇත්තම Profile Image එක සහ නම පෙන්වීමට StreamBuilder එකක් දැම්මා
+                      StreamBuilder<DocumentSnapshot>(
+                          stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).snapshots(),
+                          builder: (context, snapshot) {
+                            String adminName = 'Admin User';
+                            String adminRole = 'System Administrator';
+                            ImageProvider? bgImage;
+
+                            if (snapshot.hasData && snapshot.data!.exists) {
+                              var userData = snapshot.data!.data() as Map<String, dynamic>;
+                              adminName = userData['name'] ?? adminName;
+                              adminRole = userData['role'] ?? adminRole;
+
+                              String? base64String = userData.containsKey('profileImageBase64') ? userData['profileImageBase64'] : null;
+                              if (base64String != null && base64String.isNotEmpty) {
+                                try {
+                                  bgImage = MemoryImage(base64Decode(base64String));
+                                } catch (e) {
+                                  print("Error decoding base64: $e");
+                                }
+                              }
+                            }
+
+                            return Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: AppColors.mainAccent.withOpacity(0.1),
+                                  backgroundImage: bgImage,
+                                  child: bgImage == null
+                                      ? const Icon(Icons.person_outline, color: AppColors.mainAccent, size: 20)
+                                      : null,
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(adminName, style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
+                                    Text(adminRole, style: TextStyle(fontSize: 12, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }
                       ),
+
                       const SizedBox(width: 24),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(foregroundColor: Colors.redAccent, side: const BorderSide(color: Colors.redAccent), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -163,7 +211,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
                 ),
 
-                // MAIN CONTENT
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
@@ -176,7 +223,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ],
       ),
 
-      // Mobile Bottom Navigation
       bottomNavigationBar: !isLargeWebScreen
           ? BottomNavigationBar(
         currentIndex: _currentIndex,
@@ -213,9 +259,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 }
 
-// ====================================================================================
-// 🔥 REAL-TIME LIVE DASHBOARD CONTENT (දැන් ඔක්කොම ඩේටා එන්නේ Database එකෙන්)
-// ====================================================================================
 class _WebDashboardContent extends StatelessWidget {
   final Function(Widget, String) onOpenSubPage;
 
@@ -226,17 +269,14 @@ class _WebDashboardContent extends StatelessWidget {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
 
-    // 🔥 අද දවස ගණනය කිරීම (අදට විතරක් අදාල QR Attendance ගන්න)
     String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
-    // 1. 🔥 Total Staff Stream (ඔක්කොම සේවකයෝ ගාණ)
     return StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('users').snapshots(),
         builder: (context, userSnapshot) {
 
           int totalStaff = userSnapshot.hasData ? userSnapshot.data!.docs.length : 0;
 
-          // ID එකෙන් නම හොයාගන්න Map එකක්
           Map<String, String> userMap = {};
           if (userSnapshot.hasData) {
             for (var doc in userSnapshot.data!.docs) {
@@ -244,23 +284,19 @@ class _WebDashboardContent extends StatelessWidget {
             }
           }
 
-          // 2. 🔥 Present Today & Live Feed Stream (අද දවසේ QR Attendance)
           return StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('attendance').where('date', isEqualTo: today).snapshots(),
               builder: (context, attSnapshot) {
 
-                // 🔥 අද ඇවිත් තියෙන ගාණ (QR ස්කෑන් කරපු ගාණ)
                 int presentToday = attSnapshot.hasData ? attSnapshot.data!.docs.length : 0;
                 var attendanceRecords = attSnapshot.hasData ? attSnapshot.data!.docs : [];
 
-                // 3. 🔥 Leave Requests Stream (Pending නිවාඩු ඉල්ලීම් විතරක්)
                 return StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance.collection('leaves').where('status', isEqualTo: 'Pending').snapshots(),
                     builder: (context, leaveSnapshot) {
 
                       int pendingLeaves = leaveSnapshot.hasData ? leaveSnapshot.data!.docs.length : 0;
 
-                      // 4. 🔥 Active Announcements Stream
                       return StreamBuilder<QuerySnapshot>(
                           stream: FirebaseFirestore.instance.collection('announcements').snapshots(),
                           builder: (context, announceSnapshot) {
@@ -277,7 +313,6 @@ class _WebDashboardContent extends StatelessWidget {
                                   Text('Here is your organization overview at a glance.', style: TextStyle(color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
                                   const SizedBox(height: 40),
 
-                                  // 🔥 දැන් මේ කාඩ් 4ටම ඩේටා එන්නේ Database එකෙන්!
                                   LayoutBuilder(
                                       builder: (context, constraints) {
                                         int crossAxisCount = constraints.maxWidth > 1000 ? 4 : (constraints.maxWidth > 600 ? 2 : 1);
@@ -299,11 +334,9 @@ class _WebDashboardContent extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 40),
 
-                                  // SECOND ROW
                                   Row(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      // Quick Actions Card
                                       Expanded(
                                         flex: 2,
                                         child: Container(
@@ -322,9 +355,9 @@ class _WebDashboardContent extends StatelessWidget {
                                                       physics: const NeverScrollableScrollPhysics(),
                                                       mainAxisSpacing: 16,
                                                       crossAxisSpacing: 16,
-                                                      childAspectRatio: 2.2,
+                                                      childAspectRatio: 1.6, // 🔥 Modern Box හැඩය
                                                       children: [
-                                                        _buildActionButton(context, 'Manage Users', Icons.manage_accounts, AppColors.mainAccent, () => onOpenSubPage(const ManageUsersScreen(), 'Manage Users')),
+                                                        _buildActionButton(context, 'Manage Users', Icons.manage_accounts, AppColors.mainAccent, () => onOpenSubPage(ManageUsersScreen(onOpenSubPage: onOpenSubPage), 'Manage Users')),
                                                         _buildActionButton(context, 'Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => onOpenSubPage(const GenerateQRScreen(), 'Generate QR Code')),
                                                         _buildActionButton(context, 'Leave Requests', Icons.event_note, AppColors.magentaAccent, () => onOpenSubPage(const AdminLeaveRequestsScreen(), 'Leave Requests')),
                                                         _buildActionButton(context, 'Daily Status', Icons.fact_check, AppColors.tealAccent, () => onOpenSubPage(const AdminDailyStatusScreen(initialIndex: 0), 'Daily Status')),
@@ -340,7 +373,6 @@ class _WebDashboardContent extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 32),
 
-                                      // 🔥 REAL-TIME Live Activity Feed (මේකත් Database එකෙන් Live වැඩ)
                                       Expanded(
                                         flex: 1,
                                         child: Container(
@@ -413,18 +445,48 @@ class _WebDashboardContent extends StatelessWidget {
     );
   }
 
+  // 🔥 අලුත් Modern Button ඩිසයින් එක
   Widget _buildActionButton(BuildContext context, String title, IconData icon, Color iconColor, VoidCallback onTap) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-          backgroundColor: isDarkMode ? Colors.black26 : Colors.blue.shade50,
-          foregroundColor: isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF0D253F),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 16)
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        hoverColor: iconColor.withOpacity(0.05),
+        splashColor: iconColor.withOpacity(0.1),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDarkMode ? Colors.black26 : Colors.blue.shade50.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.02)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: iconColor.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 28, color: iconColor),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: isDarkMode ? AppColors.textPrimaryDark : const Color(0xFF0D253F),
+                  )
+              ),
+            ],
+          ),
+        ),
       ),
-      onPressed: onTap,
-      child: Row(children: [Icon(icon, size: 20, color: iconColor), const SizedBox(width: 10), Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))]),
     );
   }
 

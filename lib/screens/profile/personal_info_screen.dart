@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:provider/provider.dart';
-import '../../providers/theme_provider.dart';
 import '../../themes/app_theme.dart';
 
 class PersonalInfoScreen extends StatefulWidget {
@@ -18,11 +16,9 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
-    // Web එකද Mobile එකද කියලා බලනවා
     double screenWidth = MediaQuery.of(context).size.width;
     bool isWebScreen = screenWidth >= 1100;
 
@@ -34,7 +30,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
         elevation: 0,
       ) : null,
 
-      // 🔥 අලුතින් දාපු StreamBuilder එක (මේකෙන් හැමවෙලේම අලුත්ම ඩේටා ටික ඔටෝ ගන්නවා)
       body: StreamBuilder<DocumentSnapshot>(
         stream: FirebaseFirestore.instance.collection('users').doc(_auth.currentUser?.uid).snapshots(),
         builder: (context, snapshot) {
@@ -53,7 +48,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
           String role = userDataMap.containsKey('role') ? userDataMap['role'] : 'N/A';
           String email = _auth.currentUser?.email ?? '';
 
-          // 🔥 Base64 Image එක ගන්නවා
           String? profileImageBase64 = userDataMap.containsKey('profileImageBase64') ? userDataMap['profileImageBase64'] : null;
 
           ImageProvider? bgImage;
@@ -68,14 +62,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
           return SingleChildScrollView(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600), // Web එකේ මැදට කරන්න
+                constraints: const BoxConstraints(maxWidth: 600),
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     children: [
                       if (isWebScreen) const SizedBox(height: 20),
 
-                      // 🔥 Profile Picture (අලුත් පින්තූරේ පෙනෙයි)
                       CircleAvatar(
                         radius: 60,
                         backgroundColor: isDarkMode ? AppColors.mainAccent.withOpacity(0.1) : AppColors.mainAccent.withOpacity(0.05),
@@ -88,8 +81,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                       Text(email, style: TextStyle(color: secondaryTextColor, fontSize: 14)),
                       const SizedBox(height: 40),
 
-                      _buildThemeToggleTile(themeProvider, isDarkMode),
-                      const SizedBox(height: 24),
+                      // 🔥 අර Dark Mode Switch එක මෙතනින් සම්පූර්ණයෙන්ම අයින් කළා.
 
                       _buildInfoCard("Full Name", name, Icons.person_outline, isDarkMode, secondaryTextColor),
                       _buildInfoCard("Employee ID", empId, Icons.badge_outlined, isDarkMode, secondaryTextColor),
@@ -102,32 +94,6 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildThemeToggleTile(ThemeProvider themeProvider, bool isDarkMode) {
-    return Card(
-      elevation: isDarkMode ? 2 : 0,
-      margin: EdgeInsets.zero,
-      color: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: isDarkMode ? Colors.white10 : Colors.black.withOpacity(0.05))
-      ),
-      child: SwitchListTile(
-        title: const Text("Dark Mode", style: TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: const Text("Enable the deep indigo theme.", style: TextStyle(fontSize: 12)),
-        activeColor: AppColors.mainAccent,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        value: themeProvider.isDarkMode,
-        onChanged: (value) {
-          themeProvider.toggleTheme();
-        },
-        secondary: CircleAvatar(
-          backgroundColor: isDarkMode ? Colors.white10 : Colors.blueGrey.withOpacity(0.1),
-          child: Icon(Icons.dark_mode_outlined, color: isDarkMode ? AppColors.mainAccent : Colors.blueGrey),
-        ),
       ),
     );
   }

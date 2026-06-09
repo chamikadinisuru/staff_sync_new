@@ -2,9 +2,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../themes/app_theme.dart';
+import 'manage_users_screen.dart';
 
 class AddUserScreen extends StatefulWidget {
-  const AddUserScreen({Key? key}) : super(key: key);
+  final Function(Widget, String)? onOpenSubPage;
+  const AddUserScreen({Key? key, this.onOpenSubPage}) : super(key: key);
 
   @override
   State<AddUserScreen> createState() => _AddUserScreenState();
@@ -60,7 +62,14 @@ class _AddUserScreenState extends State<AddUserScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('User Created Successfully!'), backgroundColor: Colors.green),
       );
-      Navigator.pop(context);
+
+      double screenWidth = MediaQuery.of(context).size.width;
+      if (screenWidth >= 1100 && widget.onOpenSubPage != null) {
+        widget.onOpenSubPage!(ManageUsersScreen(onOpenSubPage: widget.onOpenSubPage), 'Manage Users');
+      } else {
+        Navigator.pop(context);
+      }
+
     } else {
       String error = result != null ? result['error'] : 'Registration failed';
       if (!mounted) return;
@@ -75,13 +84,11 @@ class _AddUserScreenState extends State<AddUserScreen> {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
 
-    // 🔥 Web ද Mobile ද කියලා අඳුරගන්නවා
     double screenWidth = MediaQuery.of(context).size.width;
     bool isWebScreen = screenWidth >= 1100;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ (Main Dashboard එකේ Header එක තියෙන නිසා)
       appBar: !isWebScreen ? AppBar(
         title: Text('Add New Staff User', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -92,10 +99,9 @@ class _AddUserScreenState extends State<AddUserScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox පාවිච්චි කරනවා
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600), // උපරිම පළල 600යි
+            constraints: const BoxConstraints(maxWidth: 600),
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Form(
@@ -103,8 +109,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (isWebScreen) const SizedBox(height: 20), // Web එකට උඩින් පොඩි ඉඩක්
-
+                    if (isWebScreen) const SizedBox(height: 20),
                     if (isWebScreen)
                       Text('Add New Staff User', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: primaryTextColor)),
                     if (isWebScreen) const SizedBox(height: 24),
@@ -162,7 +167,8 @@ class _AddUserScreenState extends State<AddUserScreen> {
                       value: _selectedRole,
                       dropdownColor: Theme.of(context).cardColor,
                       style: TextStyle(color: primaryTextColor),
-                      items: ['Employee', 'Admin'].map((role) {
+                      // 🔥 මෙතනට HR Manager එකතු කළා
+                      items: ['Employee', 'HR Manager', 'Admin'].map((role) {
                         return DropdownMenuItem(value: role, child: Text(role));
                       }).toList(),
                       onChanged: (val) {

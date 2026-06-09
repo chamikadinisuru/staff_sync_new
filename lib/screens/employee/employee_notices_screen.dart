@@ -1,16 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // 🔥 ලොග් වෙලා ඉන්න කෙනාව ගන්න මේක ඕනේ
 
 class EmployeeNoticesScreen extends StatelessWidget {
   const EmployeeNoticesScreen({Key? key}) : super(key: key);
 
+  // 🔥 Employee කෙනෙක් Announcement එකක් බැලුවම Database එකට සේව් කරන Function එක
+  Future<void> _markAsViewed(String docId) async {
+    User? currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return; // ලොග් වෙලා නැත්නම් මුකුත් කරන්නේ නෑ
+
+    String uid = currentUser.uid;
+
+    try {
+      // 1. මුලින්ම ලොග් වෙලා ඉන්න User ගේ නම 'users' collection එකෙන් ගන්නවා
+      DocumentSnapshot userDoc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      String userName = 'Unknown Employee';
+
+      if (userDoc.exists) {
+        var userData = userDoc.data() as Map<String, dynamic>;
+        userName = userData['name'] ?? 'Unknown Employee';
+      }
+
+      // 2. ඊටපස්සේ ඒ නමයි වෙලාවයි 'announcements' එකේ viewers ලිස්ට් එකට දානවා
+      await FirebaseFirestore.instance.collection('announcements').doc(docId).set({
+        'viewers': {
+          uid: {
+            'name': userName,
+            'time': FieldValue.serverTimestamp(), // 🔥 බැලූ වෙලාව
+          }
+        }
+      }, SetOptions(merge: true)); // merge: true දුන්නම පරණ අයගේ නම් මැකෙන්නේ නෑ
+
+    } catch (e) {
+      debugPrint("Error updating view status: $e");
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // 🔥 Theme එක (Dark ද Light ද කියලා අඳුරගන්නවා)
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDarkMode ? Colors.white : Colors.black;
-    final bgColor = isDarkMode ? const Color(0xFF0D1117) : Colors.grey.shade100; // ඔයාගේ Background එකට ගැළපෙන්න
+    final bgColor = isDarkMode ? const Color(0xFF0D1117) : Colors.grey.shade100;
+
+    // දැනට ලොග් වෙලා ඉන්න කෙනාගේ ID එක
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -24,24 +59,20 @@ class EmployeeNoticesScreen extends StatelessWidget {
         iconTheme: IconThemeData(color: textColor),
         centerTitle: false,
       ),
-      // 🔥 StreamBuilder එකෙන් Database එකේ තියෙන දේවල් Real-time ගන්නවා
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
-            .collection('announcements') // 🔴 Admin ඩේටා සේව් කරන Collection එකේ නම (මේක announcements ද notices ද කියලා ෂුවර් කරගන්න)
-            .orderBy('timestamp', descending: true) // අලුත්ම ඒවා උඩින් පේන්න හදලා තියෙන්නේ
+            .collection('announcements')
+            .orderBy('timestamp', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
-          // 1. Data ලෝඩ් වෙනකන් පෙන්නන එක
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator(color: Color(0xFF3F63F6)));
           }
 
-          // 2. Error එකක් ආවොත් පෙන්නන එක
           if (snapshot.hasError) {
             return Center(child: Text('Error loading notices!', style: TextStyle(color: textColor)));
           }
 
-          // 3. Notices මුකුත් නැත්නම් පෙන්නන එක
           if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
             return Center(
               child: Column(
@@ -58,19 +89,17 @@ class EmployeeNoticesScreen extends StatelessWidget {
             );
           }
 
-          // 4. Data තියෙනවා නම් List එක පෙන්නනවා
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: snapshot.data!.docs.length,
             itemBuilder: (context, index) {
               var doc = snapshot.data!.docs[index];
               var data = doc.data() as Map<String, dynamic>;
+              String docId = doc.id;
 
-              // 🔴 Database එකේ ෆීල්ඩ් වල නම් මෙතනට දෙන්න
               String title = data['title'] ?? 'No Title';
               String message = data['message'] ?? data['content'] ?? data['description'] ?? 'No details provided.';
 
-              // Timestamp එක ලස්සනට Date එකක් විදිහට හදනවා
               String dateString = 'Recently';
               if (data['timestamp'] != null) {
                 if (data['timestamp'] is Timestamp) {
@@ -83,32 +112,62 @@ class EmployeeNoticesScreen extends StatelessWidget {
                 dateString = data['date'];
               }
 
-              // 🔥 Admin ස්ක්‍රීන් එකේ වගේම Drop-down වෙන ලස්සන Card එක
+              // 🔥 මේ කෙනා මේක කලින් බලලා තියෙනවද කියලා චෙක් කරනවා
+              Map<String, dynamic> viewers = {};
+              if (data['viewers'] != null) {
+                viewers = Map<String, dynamic>.from(data['viewers'] as Map);
+              }
+              bool hasViewed = currentUserId != null && viewers.containsKey(currentUserId);
+
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 elevation: 0,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                color: isDarkMode ? const Color(0xFF1E2130) : Colors.white, // ඔයාගේ Admin කාඩ් එකේ නිල්-කළු පාට
+                color: isDarkMode ? const Color(0xFF1E2130) : Colors.white,
                 child: Theme(
-                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent), // ඇතුළේ ඉරි මැකෙන්න
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
                     iconColor: const Color(0xFF3F63F6),
                     collapsedIconColor: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade600,
-                    title: Text(
-                      title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: isDarkMode ? Colors.white : Colors.black87,
-                      ),
+
+                    // 🔥 කෙනෙක් මේක දිගහරිනකොට (Click කරාම) Database එක අප්ඩේට් කරනවා
+                    onExpansionChanged: (isExpanded) {
+                      if (isExpanded && !hasViewed) {
+                        _markAsViewed(docId); // කලින් බලලා නැත්නම් විතරක් සේව් කරනවා
+                      }
+                    },
+
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontWeight: hasViewed ? FontWeight.normal : FontWeight.bold, // 🔥 බලලා නැත්නම් අකුරු තද කරලා පෙන්වනවා
+                              fontSize: 16,
+                              color: isDarkMode ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                        ),
+                        // 🔥 අලුත් එකක් නම් "New" කියලා පොඩි Badge එකක් පෙන්වනවා
+                        if (!hasViewed)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text('New', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                          ),
+                      ],
                     ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4.0),
                       child: Text(
                         dateString,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          color: const Color(0xFF3F63F6), // Date එකට නිල් පාට දුන්නා Admin එකේ වගේ
+                          color: Color(0xFF3F63F6),
                         ),
                       ),
                     ),

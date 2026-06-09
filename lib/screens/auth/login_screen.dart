@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // 🔥 Web එක අඳුරගන්න මේක ඕනේ
+import 'package:flutter/foundation.dart'; // 🔥 Web එක අඳුරගන්න
 import '../../services/auth_service.dart';
 import '../dashboard/admin_dashboard.dart';
+import '../dashboard/hr_dashboard.dart';
 import '../../main_navigation.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -12,16 +13,13 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Controllers to capture user input
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isPasswordVisible = false;
   bool _isLoading = false;
 
-  // Handle the real authentication process
   void _handleLogin() async {
-    // Basic validation
     if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -36,7 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = true;
     });
 
-    // Call the AuthService to log in the user
     AuthService authService = AuthService();
     var result = await authService.loginUser(
       _emailController.text.trim(),
@@ -52,16 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (result['success'] == true) {
       String role = result['role'];
 
-      // 🔥 Platform Based Routing (Web ද Mobile ද කියලා බලලා යවනවා)
+      // 🔥 Platform Based Routing (const අයින් කරලා ෆික්ස් කර ඇත)
       if (role == 'Admin') {
         if (kIsWeb) {
-          // Admin කෙනෙක් Web එකෙන් ආවොත්, Admin Dashboard එකට යවනවා
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const AdminDashboard()),
-          );
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => AdminDashboard()));
         } else {
-          // Admin කෙනෙක් ෆෝන් එකෙන් (App එකෙන්) ලොග් වෙන්න හැදුවොත් ඉඩ දෙන්නේ නෑ
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Admins must log in from the Web Portal.'),
@@ -70,16 +62,22 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         }
-      } else {
-        // Employee කෙනෙක් නම්...
-        if (!kIsWeb) {
-          // Employee කෙනෙක් Mobile App එකෙන් ආවොත්, Main Navigation එකට යවනවා
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => const MainNavigation()),
-          );
+      } else if (role == 'HR Manager') {
+        if (kIsWeb) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => HRDashboard()));
         } else {
-          // Employee කෙනෙක් Web බ්‍රවුසර් එකෙන් ලොග් වෙන්න හැදුවොත් ඉඩ දෙන්නේ නෑ
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('HR Managers must log in from the Web Portal.'),
+              backgroundColor: Colors.orange,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        }
+      } else {
+        if (!kIsWeb) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => MainNavigation()));
+        } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Employees must log in from the Mobile App.'),
@@ -91,7 +89,6 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
     } else {
-      // Display the actual error message returned from Firebase
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(result['message'] ?? 'Login failed. Please try again.'),
@@ -115,7 +112,6 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          // 🔥 Web එකේදී UI එක ඇදෙන එක නවත්වන්න දාපු ConstrainedBox එක
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 450),
             child: SingleChildScrollView(
@@ -123,7 +119,6 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Application Logo / Icon
                   Icon(
                     Icons.lock_person_outlined,
                     size: 80,
@@ -146,7 +141,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 40),
 
-                  // Email Input Field
                   TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -160,7 +154,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Password Input Field
                   TextField(
                     controller: _passwordController,
                     obscureText: !_isPasswordVisible,
@@ -183,19 +176,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  // Forgot Password link (UI only for now)
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: () {
-                        // TODO: Implement forgot password functionality
-                      },
+                      onPressed: () {},
                       child: const Text('Forgot Password?'),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Login Action Button
                   SizedBox(
                     width: double.infinity,
                     height: 55,

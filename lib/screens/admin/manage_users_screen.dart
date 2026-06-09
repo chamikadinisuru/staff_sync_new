@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'add_user_screen.dart';
@@ -5,7 +6,9 @@ import 'delete_user_screen.dart';
 import '../../themes/app_theme.dart';
 
 class ManageUsersScreen extends StatelessWidget {
-  const ManageUsersScreen({Key? key}) : super(key: key);
+  final Function(Widget, String)? onOpenSubPage;
+
+  const ManageUsersScreen({Key? key, this.onOpenSubPage}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -13,13 +16,11 @@ class ManageUsersScreen extends StatelessWidget {
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
-    // 🔥 Web ද Mobile ද කියලා අඳුරගන්නවා
     double screenWidth = MediaQuery.of(context).size.width;
     bool isWebScreen = screenWidth >= 1100;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ (Main Dashboard එකේ Header එක තියෙන නිසා)
       appBar: !isWebScreen ? AppBar(
         title: Text('Manage Users', style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -28,30 +29,35 @@ class ManageUsersScreen extends StatelessWidget {
       ) : null,
 
       body: SingleChildScrollView(
-        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox පාවිච්චි කරනවා
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800), // උපරිම පළල 800යි
+            constraints: const BoxConstraints(maxWidth: 800),
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isWebScreen) const SizedBox(height: 20), // Web එකට උඩින් පොඩි ඉඩක්
+                  if (isWebScreen) const SizedBox(height: 20),
 
-                  // 🔥 Action Buttons
                   _buildActionCard(context, 'Add New User', 'Create a new employee account', Icons.person_add, Colors.green, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AddUserScreen()));
+                    if (onOpenSubPage != null) {
+                      onOpenSubPage!(AddUserScreen(onOpenSubPage: onOpenSubPage), 'Add New Staff User');
+                    } else {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => AddUserScreen(onOpenSubPage: onOpenSubPage)));
+                    }
                   }),
                   _buildActionCard(context, 'Delete / Remove Users', 'Remove an employee from the system', Icons.person_remove, Colors.redAccent, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteUserScreen()));
+                    if (onOpenSubPage != null) {
+                      onOpenSubPage!(DeleteUserScreen(onOpenSubPage: onOpenSubPage), 'Delete Users');
+                    } else {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const DeleteUserScreen()));
+                    }
                   }),
 
                   const SizedBox(height: 32),
                   Text('Current System Users', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
                   const SizedBox(height: 16),
 
-                  // 🔥 Users List
                   StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance.collection('users').snapshots(),
                     builder: (context, snapshot) {
@@ -69,6 +75,17 @@ class ManageUsersScreen extends StatelessWidget {
                           String name = user['name'] ?? 'Unknown';
                           String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
 
+                          String? profileImageBase64 = user.containsKey('profileImageBase64') ? user['profileImageBase64'] : null;
+
+                          ImageProvider? bgImage;
+                          if (profileImageBase64 != null && profileImageBase64.isNotEmpty) {
+                            try {
+                              bgImage = MemoryImage(base64Decode(profileImageBase64));
+                            } catch (e) {
+                              print("Error decoding base64: $e");
+                            }
+                          }
+
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             decoration: BoxDecoration(
@@ -79,7 +96,10 @@ class ManageUsersScreen extends StatelessWidget {
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: isDarkMode ? Colors.grey.shade800 : Colors.blueGrey.shade50,
-                                child: Text(initial, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold)),
+                                backgroundImage: bgImage,
+                                child: bgImage == null
+                                    ? Text(initial, style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold))
+                                    : null,
                               ),
                               title: Text(name, style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
                               subtitle: Text("${user['email']}\nID: ${user['employeeId']} | Role: ${user['role']}", style: TextStyle(fontSize: 12, color: secondaryTextColor)),

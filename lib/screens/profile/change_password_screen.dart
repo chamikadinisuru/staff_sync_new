@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../auth/login_screen.dart'; // 🔥 ලොගින් පේජ් එකට හරවන්න මේක Import කරගන්න
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({Key? key}) : super(key: key);
@@ -28,7 +29,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
-  // 🔥 Firebase Password Update Function (NO CHANGES)
+  // 🔥 Firebase Password Update Function (WHITE SCREEN FIXED)
   Future<void> _updatePassword() async {
     final currentPassword = _currentPasswordController.text.trim();
     final newPassword = _newPasswordController.text.trim();
@@ -57,10 +58,19 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
         await user.updatePassword(newPassword);
 
-        _showSnackBar('Password updated successfully! 🎉', Colors.green);
+        _showSnackBar('Password updated successfully! 🎉 Please login again.', Colors.green);
+
+        // 🔥 1. ආරක්ෂාව සඳහා සහ White Screen එක නැති කරන්න මුලින්ම සේෆ් විදිහට Sign Out කරනවා
+        await FirebaseAuth.instance.signOut();
 
         if (!context.mounted) return;
-        Navigator.pop(context);
+
+        // 🔥 2. පරණ පේජ් ඔක්කොම මතකයෙන් අයින් කරලා (Clear Stack) කෙලින්ම Login පේජ් එකට යවනවා
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+              (route) => false,
+        );
       }
     } on FirebaseAuthException catch (e) {
       String errorMessage = 'An error occurred. Please try again.';
@@ -91,13 +101,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
-    // 🔥 Screen width එක මනිනවා Responsive කරන්න
     double screenWidth = MediaQuery.of(context).size.width;
     bool isWebScreen = screenWidth >= 1100;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ
       appBar: !isWebScreen ? AppBar(
         elevation: 0,
         backgroundColor: Colors.transparent,
@@ -115,10 +123,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       ) : null,
 
       body: SingleChildScrollView(
-        // 🔥 Web එකේදී Content එක මැදට ගන්න Center > ConstrainedBox දානවා
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600), // Max width එක 600යි
+            constraints: const BoxConstraints(maxWidth: 600),
             child: Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(

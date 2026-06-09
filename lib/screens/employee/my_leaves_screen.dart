@@ -1,128 +1,335 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
+import '../../themes/app_theme.dart';
 
-class MyLeavesScreen extends StatelessWidget {
+class MyLeavesScreen extends StatefulWidget {
   const MyLeavesScreen({Key? key}) : super(key: key);
 
   @override
+  State<MyLeavesScreen> createState() => _MyLeavesScreenState();
+}
+
+class _MyLeavesScreenState extends State<MyLeavesScreen> {
+  final String? currentUserId = FirebaseAuth.instance.currentUser?.uid;
+  bool _isLeaveHistory = true; // 🔥 Custom Tabs මාරු කරන්න හදපු State එක
+
+  @override
   Widget build(BuildContext context) {
-    User? user = FirebaseAuth.instance.currentUser;
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    Color primaryText = isDark ? Colors.white : Colors.black;
+    Color secondaryText = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('My Leaves', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: const Color(0xFF0D253F),
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text('My History', style: TextStyle(fontWeight: FontWeight.bold, color: primaryText)),
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        iconTheme: IconThemeData(color: primaryText),
       ),
-      // User කෙනෙක් නැත්නම් Error එකක් පෙන්නනවා
-      body: user == null
-          ? const Center(child: Text("User not logged in"))
-      // 🔥 StreamBuilder එකෙන් දත්ත Live අදිනවා
-          : StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('leaves')
-            .where('uid', isEqualTo: user.uid) // ලොග් වෙලා ඉන්න කෙනාගේ නිවාඩු විතරක් අදිනවා
-            .orderBy('appliedOn', descending: true) // අලුත්ම ඒවා උඩින් පෙන්නනවා
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: Column(
+        children: [
+          // 🔴 ඔයාගේ පරණ Custom Tabs ඩිසයින් එක (Leave History & Attendance)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildCustomTab(
+                    icon: Icons.event_note,
+                    text: 'Leave History',
+                    isSelected: _isLeaveHistory,
+                    onTap: () => setState(() => _isLeaveHistory = true),
+                    isDark: isDark
+                ),
+                _buildCustomTab(
+                    icon: Icons.co_present,
+                    text: 'Attendance',
+                    isSelected: !_isLeaveHistory,
+                    onTap: () => setState(() => _isLeaveHistory = false),
+                    isDark: isDark
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(
-              child: Text("No leave requests found.", style: TextStyle(color: Colors.grey, fontSize: 16)),
-            );
-          }
+          // 🔴 Content Area එක (Tab එක අනුව මාරු වෙනවා)
+          Expanded(
+            child: _isLeaveHistory
+                ? _buildLeaveHistoryList(isDark, primaryText, secondaryText)
+                : _buildAttendanceList(isDark, primaryText, secondaryText),
+          ),
+        ],
+      ),
+    );
+  }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: snapshot.data!.docs.length,
-            itemBuilder: (context, index) {
-              var leave = snapshot.data!.docs[index].data() as Map<String, dynamic>;
+  // 🔥 Custom Tab හදන Widget එක
+  Widget _buildCustomTab({required IconData icon, required String text, required bool isSelected, required VoidCallback onTap, required bool isDark}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Icon(icon, color: isSelected ? AppColors.mainAccent : (isDark ? Colors.grey.shade500 : Colors.grey.shade400)),
+          const SizedBox(height: 8),
+          Text(
+            text,
+            style: TextStyle(
+              color: isSelected ? AppColors.mainAccent : (isDark ? Colors.grey.shade500 : Colors.grey.shade400),
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            height: 3,
+            width: 80, // නිල් පාට ඉරේ දිග
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.mainAccent : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          )
+        ],
+      ),
+    );
+  }
 
-              String status = leave['status'] ?? 'Pending';
-              Color statusColor;
-              IconData statusIcon;
+  // =========================================================
+  // 1. LEAVE HISTORY ලිස්ට් එක (Real-time)
+  // =========================================================
+  Widget _buildLeaveHistoryList(bool isDark, Color primaryText, Color secondaryText) {
+    if (currentUserId == null || currentUserId!.isEmpty) {
+      return const Center(child: Text("Error: User not logged in."));
+    }
 
-              // 🔥 Status එක අනුව පාටයි Icon එකයි මාරු කරනවා
-              if (status == 'Approved') {
-                statusColor = Colors.green;
-                statusIcon = Icons.check_circle;
-              } else if (status == 'Rejected') {
-                statusColor = Colors.red;
-                statusIcon = Icons.cancel;
-              } else {
-                statusColor = Colors.orange;
-                statusIcon = Icons.pending;
-              }
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('leaves')
+          .where('userId', isEqualTo: currentUserId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.history_toggle_off, size: 70, color: Colors.grey.shade400),
+                const SizedBox(height: 16),
+                Text('No leave history found.', style: TextStyle(color: secondaryText, fontSize: 16)),
+              ],
+            ),
+          );
+        }
+
+        var leaveDocs = snapshot.data!.docs;
+        leaveDocs.sort((a, b) {
+          var aData = a.data() as Map<String, dynamic>;
+          var bData = b.data() as Map<String, dynamic>;
+          Timestamp? aTime = aData['appliedAt'] as Timestamp?;
+          Timestamp? bTime = bData['appliedAt'] as Timestamp?;
+          if (aTime == null && bTime == null) return 0;
+          if (aTime == null) return -1;
+          if (bTime == null) return 1;
+          return bTime.compareTo(aTime);
+        });
+
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          itemCount: leaveDocs.length,
+          itemBuilder: (context, index) {
+            var leaveData = leaveDocs[index].data() as Map<String, dynamic>;
+
+            String leaveType = leaveData['type'] ?? 'Casual Leave';
+            String reason = leaveData['reason'] ?? 'No reason provided.';
+            String fromDate = leaveData['fromDate'] ?? '';
+            String toDate = leaveData['toDate'] ?? '';
+            String status = leaveData['status'] ?? 'Pending';
+
+            Timestamp? appliedAtTs = leaveData['appliedAt'] as Timestamp?;
+            String appliedDateStr = appliedAtTs != null
+                ? DateFormat('MMM dd, yyyy').format(appliedAtTs.toDate())
+                : '';
+
+            Color statusColor;
+            IconData statusIcon;
+
+            if (status == 'Approved') {
+              statusColor = Colors.green;
+              statusIcon = Icons.check_circle;
+            } else if (status == 'Rejected') {
+              statusColor = Colors.redAccent;
+              statusIcon = Icons.cancel;
+            } else {
+              statusColor = Colors.orangeAccent;
+              statusIcon = Icons.pending;
+            }
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                              leave['leaveType'] ?? 'Leave',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF0D253F))
-                          ),
-                          // Status Badge එක
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: statusColor.withOpacity(0.5))
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(statusIcon, size: 14, color: statusColor),
-                                const SizedBox(width: 4),
-                                Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12)),
-                              ],
-                            ),
-                          )
-                        ],
-                      ),
-                      const Divider(height: 24),
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today, size: 16, color: Colors.grey),
-                          const SizedBox(width: 8),
-                          Text("${leave['startDate']}  To  ${leave['endDate']}", style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.av_timer, size: 16, color: Colors.grey),
-                          const SizedBox(width: 8),
-                          Text("${leave['totalDays']} Day(s)", style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.w500)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                          "Reason: ${leave['reason'] ?? 'No reason provided'}",
-                          style: const TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic)
+                      Text(leaveType, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: primaryText)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: statusColor.withOpacity(0.5)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(statusIcon, color: statusColor, size: 14),
+                            const SizedBox(width: 4),
+                            Text(status, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-              );
-            },
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(Icons.date_range, size: 14, color: secondaryText),
+                      const SizedBox(width: 6),
+                      Text('$fromDate   to   $toDate', style: TextStyle(fontSize: 13, color: primaryText)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Reason: $reason', style: TextStyle(fontSize: 13, color: secondaryText)),
+                  if (appliedDateStr.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.bottomRight,
+                      child: Text('Applied on: $appliedDateStr', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                    ),
+                  ]
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // =========================================================
+  // 2. ATTENDANCE HISTORY ලිස්ට් එක (Real-time)
+  // =========================================================
+  Widget _buildAttendanceList(bool isDark, Color primaryText, Color secondaryText) {
+    if (currentUserId == null || currentUserId!.isEmpty) {
+      return const Center(child: Text("Error: User not logged in."));
+    }
+
+    return StreamBuilder<QuerySnapshot>(
+      // 🔥 Firebase එකේ ඔයාගේ attendance collection එකෙන් ඩේටා ගන්නවා
+      stream: FirebaseFirestore.instance
+          .collection('attendance')
+          .where('userId', isEqualTo: currentUserId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.co_present, size: 70, color: Colors.grey.shade400),
+                const SizedBox(height: 16),
+                Text('No attendance records found.', style: TextStyle(color: secondaryText, fontSize: 16)),
+              ],
+            ),
           );
-        },
-      ),
+        }
+
+        var attendanceDocs = snapshot.data!.docs;
+        // 🔥 අලුත්ම Attendance එක උඩින් පේන්න Sort කරනවා
+        attendanceDocs.sort((a, b) {
+          var aData = a.data() as Map<String, dynamic>;
+          var bData = b.data() as Map<String, dynamic>;
+
+          // Timestamp එකෙන් හරි date එකෙන් හරි sort කරන්න පුළුවන්.
+          Timestamp? aTime = aData['timestamp'] as Timestamp?;
+          Timestamp? bTime = bData['timestamp'] as Timestamp?;
+
+          if (aTime == null && bTime == null) return 0;
+          if (aTime == null) return -1;
+          if (bTime == null) return 1;
+          return bTime.compareTo(aTime);
+        });
+
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          itemCount: attendanceDocs.length,
+          itemBuilder: (context, index) {
+            var attData = attendanceDocs[index].data() as Map<String, dynamic>;
+
+            // 🔥 ඔයාගේ Firebase එකේ තියෙන විදිහට මේ නම් ටික ගැලපෙන්න ඕනේ
+            String date = attData['date'] ?? 'N/A';
+            String checkIn = attData['checkIn'] ?? '--:--';
+            String checkOut = attData['checkOut'] ?? '--:--';
+            String status = attData['status'] ?? 'Present'; // Present, Absent, Working වගේ
+
+            Color statusColor = status.toLowerCase() == 'absent' ? Colors.redAccent : Colors.green;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(date, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: primaryText)),
+                      const SizedBox(height: 8),
+                      Text('Check-in: $checkIn', style: TextStyle(fontSize: 13, color: secondaryText)),
+                      const SizedBox(height: 4),
+                      Text('Check-out: $checkOut', style: TextStyle(fontSize: 13, color: secondaryText)),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: statusColor.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      status,
+                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
