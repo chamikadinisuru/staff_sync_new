@@ -1,7 +1,7 @@
-import 'dart:convert'; // 🔥 Base64 Decode කරන්න
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // 🔥 Current User ගන්න
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +13,10 @@ import '../admin/generate_qr_screen.dart';
 import '../admin/admin_leave_requests_screen.dart';
 import '../admin/admin_daily_status_screen.dart';
 import '../admin/admin_announcements_screen.dart';
+import '../chat/chat_list_screen.dart';
+// 🔥 Live Track Screen එක Import කළා
+import '../admin/admin_live_track_screen.dart';
+
 import '../../themes/app_theme.dart';
 import '../../providers/theme_provider.dart';
 
@@ -60,15 +64,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
     double screenWidth = MediaQuery.of(context).size.width;
     bool isLargeWebScreen = screenWidth > 1100;
 
+    // 🔥 Index 5 විදිහට AdminLiveTrackScreen එක අගටම දැම්මා (පරණ ඒවා වෙනස් නොකර)
     final List<Widget> mainPages = [
       _WebDashboardContent(onOpenSubPage: _openSubPage),
       const AdminAttendanceScreen(),
       const AdminAnnouncementsScreen(),
-      const Center(child: Text('Chat / Reports Page (Coming Soon)')),
+      ChatListScreen(),
       ProfileScreen(onOpenSubPage: _openSubPage),
+      const AdminLiveTrackScreen(), // <--- 5
     ];
 
-    String appBarTitle = _subPageTitle ?? (_currentIndex == 0 ? 'Admin Overview' : (_currentIndex == 2 ? 'Announcements' : (_currentIndex == 4 ? 'My Profile' : 'Staff Sync Admin')));
+    String appBarTitle = _subPageTitle ?? (
+        _currentIndex == 0 ? 'Admin Overview' :
+        _currentIndex == 1 ? 'Attendance' :
+        _currentIndex == 2 ? 'Announcements' :
+        _currentIndex == 3 ? 'Chat Portal' :
+        _currentIndex == 4 ? 'My Profile' : 'Live Tracking' // 🔥 Index 5
+    );
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -90,7 +102,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     alignment: Alignment.centerLeft,
                     child: Row(
                       children: [
-                        Icon(Icons.diversity_3, color: AppColors.mainAccent, size: 28),
+                        const Icon(Icons.diversity_3, color: AppColors.mainAccent, size: 28),
                         if (_isSidebarExtended) const SizedBox(width: 12),
                         if (_isSidebarExtended) Text('Staff Sync', style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 18)),
                       ],
@@ -105,6 +117,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         _buildSidebarTile(2, 'Announces', Icons.campaign),
                         _buildSidebarTile(3, 'Chat Portal', Icons.chat),
                         _buildSidebarTile(4, 'My Settings', Icons.settings),
+                        _buildSidebarTile(5, 'Live Track', Icons.location_on), // 🔥 Sidebar එකේ අගට දැම්මා
                       ],
                     ),
                   ),
@@ -154,7 +167,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       IconButton(icon: Icon(Icons.notifications_none, color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400), onPressed: () {}),
                       const SizedBox(width: 16),
 
-                      // 🔥 ඇත්තම Profile Image එක සහ නම පෙන්වීමට StreamBuilder එකක් දැම්මා
                       StreamBuilder<DocumentSnapshot>(
                           stream: FirebaseFirestore.instance.collection('users').doc(FirebaseAuth.instance.currentUser?.uid).snapshots(),
                           builder: (context, snapshot) {
@@ -223,9 +235,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ],
       ),
 
+      // 🔥 Mobile Menu එක ඔයාගේ පරණ එකමයි. Error එන්නෙ නැතිවෙන්න index එක 4 පනිනවා නම් 0ට සෙට් වෙන්න හැදුවා.
       bottomNavigationBar: !isLargeWebScreen
           ? BottomNavigationBar(
-        currentIndex: _currentIndex,
+        currentIndex: _currentIndex > 4 ? 0 : _currentIndex,
         onTap: _changeMainPage,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Theme.of(context).cardColor,
@@ -355,14 +368,15 @@ class _WebDashboardContent extends StatelessWidget {
                                                       physics: const NeverScrollableScrollPhysics(),
                                                       mainAxisSpacing: 16,
                                                       crossAxisSpacing: 16,
-                                                      childAspectRatio: 1.6, // 🔥 Modern Box හැඩය
+                                                      childAspectRatio: 1.6,
                                                       children: [
                                                         _buildActionButton(context, 'Manage Users', Icons.manage_accounts, AppColors.mainAccent, () => onOpenSubPage(ManageUsersScreen(onOpenSubPage: onOpenSubPage), 'Manage Users')),
                                                         _buildActionButton(context, 'Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => onOpenSubPage(const GenerateQRScreen(), 'Generate QR Code')),
                                                         _buildActionButton(context, 'Leave Requests', Icons.event_note, AppColors.magentaAccent, () => onOpenSubPage(const AdminLeaveRequestsScreen(), 'Leave Requests')),
                                                         _buildActionButton(context, 'Daily Status', Icons.fact_check, AppColors.tealAccent, () => onOpenSubPage(const AdminDailyStatusScreen(initialIndex: 0), 'Daily Status')),
                                                         _buildActionButton(context, 'Reports', Icons.assessment, AppColors.orangeAccent, () => _showMsg(context, 'Reports Screen Coming Soon!')),
-                                                        _buildActionButton(context, 'Live Track', Icons.location_on, Colors.redAccent, () => _showMsg(context, 'Live Track Screen Coming Soon!')),
+                                                        // 🔥 Grid එකේ Live Track බට්න් එකෙන් කෙලින්ම Map එක ඕපන් වෙනවා
+                                                        _buildActionButton(context, 'Live Track', Icons.location_on, Colors.redAccent, () => onOpenSubPage(const AdminLiveTrackScreen(), 'Live Tracking')),
                                                       ],
                                                     );
                                                   }
@@ -445,7 +459,6 @@ class _WebDashboardContent extends StatelessWidget {
     );
   }
 
-  // 🔥 අලුත් Modern Button ඩිසයින් එක
   Widget _buildActionButton(BuildContext context, String title, IconData icon, Color iconColor, VoidCallback onTap) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
 

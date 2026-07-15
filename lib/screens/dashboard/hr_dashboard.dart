@@ -6,7 +6,16 @@ import 'package:provider/provider.dart';
 
 import '../auth/login_screen.dart';
 import '../profile/profile_screen.dart';
+import '../hr/hr_overview_screen.dart';
+import '../hr/hr_attendance_screen.dart';
 import '../hr/hr_leave_requests_screen.dart';
+import '../hr/hr_directory_screen.dart';
+import '../hr/hr_reports_screen.dart';
+import '../hr/hr_notices_screen.dart';
+import '../chat/chat_list_screen.dart';
+// 🔥 Live Track Screen එක මෙතනින් Import කළා
+import '../admin/admin_live_track_screen.dart';
+
 import '../../themes/app_theme.dart';
 import '../../providers/theme_provider.dart';
 
@@ -54,13 +63,30 @@ class _HRDashboardState extends State<HRDashboard> {
     double screenWidth = MediaQuery.of(context).size.width;
     bool isLargeWebScreen = screenWidth > 1100;
 
+    // 🔥 Live Track එක 7 වෙනි Page එක විදිහට ඇඩ් කළා
     final List<Widget> mainPages = [
-      const HRLeaveRequestsScreen(),
-      const Center(child: Text('Employee Directory Coming Soon')),
+      const HrOverviewScreen(),
+      const HrAttendanceScreen(),
+      const HrLeaveRequestsScreen(),
+      const HrDirectoryScreen(),
+      const HrReportsScreen(),
+      const HrNoticesScreen(),
+      ChatListScreen(),
+      const AdminLiveTrackScreen(),
       ProfileScreen(onOpenSubPage: _openSubPage),
     ];
 
-    String appBarTitle = _subPageTitle ?? (_currentIndex == 0 ? 'Leave Portal' : (_currentIndex == 1 ? 'Directory' : 'My Profile'));
+    // 🔥 Title එක අප්ඩේට් කළා
+    String appBarTitle = _subPageTitle ?? (
+        _currentIndex == 0 ? 'Overview' :
+        _currentIndex == 1 ? 'Attendance' :
+        _currentIndex == 2 ? 'Leave Portal' :
+        _currentIndex == 3 ? 'Directory' :
+        _currentIndex == 4 ? 'Reports' :
+        _currentIndex == 5 ? 'Announcements' :
+        _currentIndex == 6 ? 'Chat Portal' :
+        _currentIndex == 7 ? 'Live Tracking' : 'My Settings'
+    );
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -82,7 +108,7 @@ class _HRDashboardState extends State<HRDashboard> {
                     alignment: Alignment.centerLeft,
                     child: Row(
                       children: [
-                        Icon(Icons.diversity_3, color: AppColors.mainAccent, size: 28),
+                        const Icon(Icons.diversity_3, color: AppColors.mainAccent, size: 28),
                         if (_isSidebarExtended) const SizedBox(width: 12),
                         if (_isSidebarExtended) Text('Staff Sync HR', style: TextStyle(color: primaryTextColor, fontWeight: FontWeight.bold, fontSize: 18)),
                       ],
@@ -92,9 +118,15 @@ class _HRDashboardState extends State<HRDashboard> {
                     child: ListView(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       children: [
-                        _buildSidebarTile(0, 'Leave Portal', Icons.event_note),
-                        _buildSidebarTile(1, 'Directory', Icons.people_alt),
-                        _buildSidebarTile(2, 'My Settings', Icons.settings),
+                        _buildSidebarTile(0, 'Overview', Icons.dashboard),
+                        _buildSidebarTile(1, 'Attendance', Icons.how_to_reg),
+                        _buildSidebarTile(2, 'Leave Portal', Icons.event_note),
+                        _buildSidebarTile(3, 'Directory', Icons.people_alt),
+                        _buildSidebarTile(4, 'Reports', Icons.analytics),
+                        _buildSidebarTile(5, 'Announcements', Icons.campaign),
+                        _buildSidebarTile(6, 'Chat Portal', Icons.chat),
+                        _buildSidebarTile(7, 'Live Track', Icons.location_on), // 🔥 අලුත් Sidebar Button එක
+                        _buildSidebarTile(8, 'My Settings', Icons.settings),
                       ],
                     ),
                   ),
@@ -201,16 +233,19 @@ class _HRDashboardState extends State<HRDashboard> {
 
       bottomNavigationBar: !isLargeWebScreen
           ? BottomNavigationBar(
-        currentIndex: _currentIndex,
+        currentIndex: _currentIndex > 5 ? 5 : _currentIndex,
         onTap: _changeMainPage,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Theme.of(context).cardColor,
         selectedItemColor: AppColors.mainAccent,
         unselectedItemColor: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400,
         items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Overview'),
+          BottomNavigationBarItem(icon: Icon(Icons.how_to_reg), label: 'Attendance'),
           BottomNavigationBarItem(icon: Icon(Icons.event_note), label: 'Leaves'),
           BottomNavigationBarItem(icon: Icon(Icons.people_alt), label: 'Directory'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+          BottomNavigationBarItem(icon: Icon(Icons.analytics), label: 'Reports'),
+          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chat'),
         ],
       )
           : null,

@@ -151,6 +151,9 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
             String toDate = leaveData['toDate'] ?? '';
             String status = leaveData['status'] ?? 'Pending';
 
+            // 🔥 HR එකෙන් දාපු Notice එක ගන්නවා
+            String hrNotice = leaveData['hrNotice'] ?? '';
+
             Timestamp? appliedAtTs = leaveData['appliedAt'] as Timestamp?;
             String appliedDateStr = appliedAtTs != null
                 ? DateFormat('MMM dd, yyyy').format(appliedAtTs.toDate())
@@ -213,6 +216,29 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text('Reason: $reason', style: TextStyle(fontSize: 13, color: secondaryText)),
+
+                  // 🔥 HR එකෙන් මැසේජ් එකක් එවලා තියෙනවා නම් විතරක් මේ පෙට්ටිය පෙන්නනවා
+                  if (hrNotice.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.grey.shade900 : Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Message from HR:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 12)),
+                          const SizedBox(height: 4),
+                          Text(hrNotice, style: TextStyle(color: primaryText, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   if (appliedDateStr.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Align(
@@ -287,16 +313,13 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
             String checkIn = attData['checkIn'] ?? '--:--';
             String checkOut = attData['checkOut'] ?? '--:--';
 
-            // 🔥 Status එක හදාගන්න විදිහ:
-            // ඩේටාබේස් එකේ කෙලින්ම status කියලා එකක් තියෙනවා නම් ඒක ගන්නවා.
-            // නැත්නම්, checkIn වෙලාවක් තියෙනවා නම් 'Present' කියලා ගන්නවා.
-            // ඒ දෙකම නැත්නම් 'Not Marked' කියලා ගන්නවා.
+            // 🔥 Status එක හදාගන්න විදිහ
             String status = attData['status'] ?? '';
             if (status.isEmpty) {
               if (checkIn != '--:--') {
                 status = 'Present';
               } else {
-                status = 'Not Marked'; // මාර්ක් කරලා නැත්නම්
+                status = 'Not Marked';
               }
             }
 
@@ -306,7 +329,7 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
             } else if (status.toLowerCase() == 'pending') {
               statusColor = Colors.orangeAccent;
             } else {
-              statusColor = Colors.green; // Present, Working etc.
+              statusColor = Colors.green;
             }
 
             return Container(

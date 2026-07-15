@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../../services/auth_service.dart';
 import '../auth/login_screen.dart';
@@ -9,7 +11,12 @@ import '../profile/profile_screen.dart';
 import '../attendance/qr_scanner_screen.dart';
 import '../employee/apply_leave_screen.dart';
 import '../employee/employee_history_screen.dart';
+import '../chat/chat_list_screen.dart';
+// 🔥 අලුතින් හදපු Share Location Screen එක මෙතනට Import කළා
+import '../employee/share_location_screen.dart';
+
 import '../../themes/app_theme.dart';
+import '../../providers/theme_provider.dart';
 
 class EmployeeDashboard extends StatefulWidget {
   const EmployeeDashboard({Key? key}) : super(key: key);
@@ -99,6 +106,7 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
   @override
   Widget build(BuildContext context) {
     User? currentUser = _auth.currentUser;
+    final themeProvider = Provider.of<ThemeProvider>(context);
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     Color secondaryColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
@@ -111,7 +119,11 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         actions: [
           IconButton(
-            icon: Icon(Icons.logout, color: primaryColor),
+            icon: Icon(isDarkMode ? Icons.light_mode : Icons.dark_mode, color: isDarkMode ? Colors.orangeAccent : Colors.grey.shade600),
+            onPressed: () => themeProvider.toggleTheme(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout, color: Colors.redAccent),
             onPressed: () async {
               await AuthService().signOut();
               if (!context.mounted) return;
@@ -125,9 +137,38 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Hello, $userName 👋', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 4),
-            Text(DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()), style: TextStyle(fontSize: 14, color: secondaryColor)),
+            StreamBuilder<DocumentSnapshot>(
+                stream: FirebaseFirestore.instance.collection('users').doc(currentUser?.uid).snapshots(),
+                builder: (context, snapshot) {
+                  ImageProvider? bgImage;
+                  if (snapshot.hasData && snapshot.data!.exists) {
+                    var data = snapshot.data!.data() as Map<String, dynamic>;
+                    String? base64String = data['profileImageBase64'];
+                    if (base64String != null && base64String.isNotEmpty) {
+                      try { bgImage = MemoryImage(base64Decode(base64String)); } catch (e) {}
+                    }
+                  }
+                  return Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: AppColors.mainAccent.withOpacity(0.1),
+                        backgroundImage: bgImage,
+                        child: bgImage == null ? const Icon(Icons.person, color: AppColors.mainAccent, size: 30) : null,
+                      ),
+                      const SizedBox(width: 16),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Hello, $userName 👋', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text(DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()), style: TextStyle(fontSize: 14, color: secondaryColor)),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+            ),
             const SizedBox(height: 24),
 
             StreamBuilder<DocumentSnapshot>(
@@ -175,14 +216,21 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
             Text('Quick Actions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryColor)),
             const SizedBox(height: 16),
             GridView.count(
-              crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 16, crossAxisSpacing: 16, childAspectRatio: 1.3,
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 2.0,
               children: [
                 _buildActionCard(context, 'Scan QR', 'Mark Attendance', Icons.qr_code_scanner, AppColors.mainAccent, () => _showScanOptionsDialog(context)),
                 _buildActionCard(context, 'Apply Leave', 'Request time off', Icons.event_available, AppColors.magentaAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyLeaveScreen()))),
-                _buildActionCard(context, 'History', 'Leaves & Attendance', Icons.history, AppColors.purpleAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EmployeeHistoryScreen()))),
-                _buildActionCard(context, 'Profile', 'Update details', Icons.person, AppColors.tealAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
-                _buildActionCard(context, 'Live Location', 'Share location', Icons.location_on, Colors.redAccent, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Live Location Coming Soon!")))),
-                _buildActionCard(context, 'Help & Support', 'Get assistance', Icons.help_outline, AppColors.orangeAccent, () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Help & Support Coming Soon!")))),
+                _buildActionCard(context, 'History', 'Leaves & Attendance', Icons.history, AppColors.tealAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EmployeeHistoryScreen()))),
+                _buildActionCard(context, 'Chat Portal', 'Team Messages', Icons.chat, AppColors.purpleAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatListScreen()))),
+                _buildActionCard(context, 'Profile', 'Update details', Icons.person, AppColors.orangeAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+
+                // 🔥 මේ Share Location කියන බට්න් එකේ Navigate වෙන කෑල්ල හැදුවා
+                _buildActionCard(context, 'Share Location', 'Live tracking', Icons.share_location, Colors.green, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShareLocationScreen()))),
               ],
             ),
             const SizedBox(height: 32),
@@ -252,7 +300,6 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
     );
   }
 
-  // 🔥 මෙන්න මේකේ තිබ්බ const කෑල්ල සම්පූර්ණයෙන්ම අයින් කළා. දැන් කිසිම අවුලක් නෑ!
   Widget _buildTimeBlock(String label, String time, IconData icon, Color color) {
     return Column(children: [
       Icon(icon, color: color, size: 30),
@@ -269,12 +316,29 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withOpacity(0.3)), boxShadow: [BoxShadow(color: color.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))]),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [Icon(icon, color: color, size: 30), const Spacer(), Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).textTheme.bodyLarge?.color)), const SizedBox(height: 4), Text(subtitle, style: TextStyle(fontSize: 11, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight))],
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.3)),
+          boxShadow: [BoxShadow(color: color.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).textTheme.bodyLarge?.color)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(fontSize: 10, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

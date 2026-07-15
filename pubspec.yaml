@@ -18,6 +18,7 @@ dependencies:
   firebase_core: ^4.9.0
   firebase_auth: ^6.5.1
   cloud_firestore: ^6.4.1
+  firebase_storage: ^13.4.1
 
   # 🔥 State Management
   provider: ^6.1.5+1
@@ -28,9 +29,21 @@ dependencies:
 
   # 🔥 Utilities & Features
   image_picker: ^1.2.2
+  file_picker: ^8.1.2
+  url_launcher: ^6.3.0
   intl: ^0.20.2
   shared_preferences: ^2.5.5
-  firebase_storage: ^13.4.1
+
+  # 🔥 Cloudinary Uploads
+  http: ^1.2.0
+
+  # 🔥 Charts
+  fl_chart: ^0.68.0
+
+  # 🔥 Live Location Map & GPS Tracking
+  geolocator: ^11.0.0
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +53,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # ඉස්සරහට ඇප් එකට ලෝගෝ/පින්තූර දානවා නම් මේක පාවිච්චි කරන්න
   # assets:
   #   - assets/images/

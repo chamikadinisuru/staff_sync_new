@@ -3,11 +3,8 @@ import 'package:flutter/material.dart';
 import 'screens/dashboard/employee_dashboard.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/employee/employee_history_screen.dart';
-// 🔥 අලුතින් හදපු Notices Screen එක Import කළා!
 import 'screens/employee/employee_notices_screen.dart';
-
-// Note: Other screens are temporarily commented out until they are created
-// import 'screens/chat/chat_screen.dart';
+import 'screens/chat/chat_list_screen.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({Key? key}) : super(key: key);
@@ -23,12 +20,12 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget build(BuildContext context) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
-    // 🔥 Navigation බාර් එකේ පේජ් ලයිස්තුව
+    // 🔥 මෙතන ChatListScreen එකේ තිබුණු const කෑල්ල අයින් කළා. දැන් Error එන්නේ නෑ!
     final List<Widget> screens = [
       const EmployeeDashboard(),           // 0 - Home
       const EmployeeHistoryScreen(),       // 1 - History
-      const EmployeeNoticesScreen(),       // 2 - Notices (🔥 අලුත් ස්ක්‍රීන් එක ලින්ක් කළා!)
-      const Center(child: Text("Chat Screen Coming Soon")),    // 3 - Chat
+      const EmployeeNoticesScreen(),       // 2 - Notices
+      ChatListScreen(),                    // 3 - Chat (🔥 const එක අයින් කළා)
       const ProfileScreen(),               // 4 - Profile
     ];
 
