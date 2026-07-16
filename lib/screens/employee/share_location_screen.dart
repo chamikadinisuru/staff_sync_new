@@ -42,36 +42,65 @@ class _ShareLocationScreenState extends State<ShareLocationScreen> {
     }
   }
 
+  // 🔥 Physical ෆෝන් එකට ගැලපෙන්න හැදූ අලුත් Location Check එක
   Future<void> _checkInitialLocation() async {
     bool serviceEnabled;
     LocationPermission permission;
 
+    // 1. GPS On කරලද බලනවා
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location services are disabled.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please turn on your Location (GPS)')));
+      // GPS off නම් කොළඹ Default පෙන්වනවා Loading එකේ හිරවෙන්නේ නැති වෙන්න
+      setState(() => _currentPosition = const LatLng(6.9271, 79.8612));
       return;
     }
 
+    // 2. Permissions තියෙනවද බලනවා
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are denied')));
+        setState(() => _currentPosition = const LatLng(6.9271, 79.8612));
         return;
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are permanently denied.')));
+      setState(() => _currentPosition = const LatLng(6.9271, 79.8612));
       return;
     }
 
-    // මුලින්ම ඉන්න තැන හොයාගන්නවා
-    Position position = await Geolocator.getCurrentPosition();
-    setState(() {
-      _currentPosition = LatLng(position.latitude, position.longitude);
-    });
-    _mapController.move(_currentPosition!, 15.0);
+    // 🔥 3. මුලින්ම Last Known Location එක ගන්නවා (මේක තත්පරෙන් එනවා, Map එක Load වෙනවා)
+    Position? lastKnownPosition = await Geolocator.getLastKnownPosition();
+    if (lastKnownPosition != null && mounted) {
+      setState(() {
+        _currentPosition = LatLng(lastKnownPosition.latitude, lastKnownPosition.longitude);
+      });
+      _mapController.move(_currentPosition!, 15.0);
+    }
+
+    // 🔥 4. දැන් හරියටම ඉන්න තැන හොයනවා (උපරිම තත්පර 5ක් බලනවා, නැත්නම් හිරවෙන්නේ නෑ)
+    try {
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.medium,
+        timeLimit: const Duration(seconds: 5), // තත්පර 5ක් බලලා අතාරිනවා
+      );
+      if (mounted) {
+        setState(() {
+          _currentPosition = LatLng(position.latitude, position.longitude);
+        });
+        _mapController.move(_currentPosition!, 15.0);
+      }
+    } catch (e) {
+      // Current Position එක ගන්න බැරි වුණොත් (ගෙවල් ඇතුලේ GPS සිග්නල් මදි නම්)
+      // කලින් ගත්ත Last Known එක හරි Default එක හරි තියෙන නිසා අවුලක් නෑ.
+      if (_currentPosition == null && mounted) {
+        setState(() => _currentPosition = const LatLng(6.9271, 79.8612)); // Colombo
+      }
+    }
   }
 
   void _toggleSharing() {
@@ -87,19 +116,19 @@ class _ShareLocationScreenState extends State<ShareLocationScreen> {
     User? user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    // Background එකේදිත් Location එක ගන්න Settings
     LocationSettings locationSettings = const LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 10, // මීටර් 10ක් ගියොත් විතරක් අප්ඩේට් වෙනවා (Data/Battery ඉතුරු වෙන්න)
+      distanceFilter: 5, // මීටර් 5ක් ගියොත් අප්ඩේට් වෙනවා
     );
 
     _positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
-      setState(() {
-        _currentPosition = LatLng(position.latitude, position.longitude);
-      });
-      _mapController.move(_currentPosition!, 16.0);
+      if (mounted) {
+        setState(() {
+          _currentPosition = LatLng(position.latitude, position.longitude);
+        });
+        _mapController.move(_currentPosition!, 16.0);
+      }
 
-      // Firebase එකට Live Location එක යවනවා
       FirebaseFirestore.instance.collection('live_locations').doc(user.uid).set({
         'userId': user.uid,
         'name': userName,
@@ -119,7 +148,6 @@ class _ShareLocationScreenState extends State<ShareLocationScreen> {
 
     User? user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      // Sharing නැවැත්තුවම Firebase එකේ isSharing ෆීල්ඩ් එක false කරනවා
       FirebaseFirestore.instance.collection('live_locations').doc(user.uid).update({
         'isSharing': false,
         'lastUpdated': FieldValue.serverTimestamp(),
@@ -145,7 +173,6 @@ class _ShareLocationScreenState extends State<ShareLocationScreen> {
       ),
       body: Stack(
         children: [
-          // 🔥 Free OpenStreetMap එක
           _currentPosition == null
               ? const Center(child: CircularProgressIndicator())
               : FlutterMap(
@@ -177,7 +204,6 @@ class _ShareLocationScreenState extends State<ShareLocationScreen> {
             ],
           ),
 
-          // 🔥 Start/Stop Button එක යටින් පෙන්වන කෑල්ල
           Positioned(
             bottom: 30,
             left: 20,

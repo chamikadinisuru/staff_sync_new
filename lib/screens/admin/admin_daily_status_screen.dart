@@ -3,25 +3,85 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../themes/app_theme.dart';
 
-class AdminDailyStatusScreen extends StatelessWidget {
+class AdminDailyStatusScreen extends StatefulWidget {
   final int initialIndex;
   const AdminDailyStatusScreen({Key? key, this.initialIndex = 0}) : super(key: key);
 
   @override
+  State<AdminDailyStatusScreen> createState() => _AdminDailyStatusScreenState();
+}
+
+class _AdminDailyStatusScreenState extends State<AdminDailyStatusScreen> {
+  DateTime _selectedDate = DateTime.now();
+
+  // 🔥 Date Picker එක ඕපන් කරන Function එක (Theme එක Fix කළා)
+  void _pickDate() async {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+
+    DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            // 🔥 Dark Mode සහ Light Mode වලට වෙන වෙනම Theme එක දෙනවා
+            colorScheme: isDark
+                ? ColorScheme.dark(
+              primary: AppColors.mainAccent,
+              onPrimary: Colors.white,
+              surface: Theme.of(context).cardColor,
+              onSurface: Colors.white,
+            )
+                : ColorScheme.light(
+              primary: AppColors.mainAccent,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+            dialogBackgroundColor: Theme.of(context).cardColor,
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    String todayDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    String queryDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    String todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    String displayTitle = (queryDate == todayStr)
+        ? "Today's Status"
+        : "Status: ${DateFormat('MMM dd, yyyy').format(_selectedDate)}";
+
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
     Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
 
     return DefaultTabController(
       length: 2,
-      initialIndex: initialIndex,
+      initialIndex: widget.initialIndex,
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor, // 🔥 Dynamic
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          title: Text("Today's Status", style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor)),
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor, // 🔥 Dynamic
+          title: Text(displayTitle, style: TextStyle(fontWeight: FontWeight.bold, color: primaryTextColor, fontSize: 18)),
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           iconTheme: IconThemeData(color: primaryTextColor),
+          actions: [
+            IconButton(
+              icon: Icon(Icons.date_range, color: (queryDate != todayStr) ? AppColors.mainAccent : primaryTextColor),
+              onPressed: _pickDate,
+              tooltip: 'Filter by Date',
+            ),
+          ],
           bottom: TabBar(
             indicatorColor: AppColors.mainAccent,
             indicatorWeight: 3,
@@ -35,8 +95,8 @@ class AdminDailyStatusScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            _buildList(context, todayDate, true),
-            _buildList(context, todayDate, false),
+            _buildList(context, queryDate, true),
+            _buildList(context, queryDate, false),
           ],
         ),
       ),
@@ -53,7 +113,19 @@ class AdminDailyStatusScreen extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(child: Text(isWorking ? "No one is currently working." : "No one has checked out yet.", style: TextStyle(color: secondaryTextColor)));
+          return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(isWorking ? Icons.work_off : Icons.directions_run, size: 60, color: Colors.grey.shade400),
+                  const SizedBox(height: 16),
+                  Text(
+                      isWorking ? "No one is currently working." : "No one has checked out yet.",
+                      style: TextStyle(color: secondaryTextColor, fontSize: 16)
+                  ),
+                ],
+              )
+          );
         }
 
         var docs = snapshot.data!.docs.where((doc) {
@@ -63,7 +135,19 @@ class AdminDailyStatusScreen extends StatelessWidget {
         }).toList();
 
         if (docs.isEmpty) {
-          return Center(child: Text(isWorking ? "No one is currently working." : "No one has checked out yet.", style: TextStyle(color: secondaryTextColor)));
+          return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(isWorking ? Icons.work_off : Icons.directions_run, size: 60, color: Colors.grey.shade400),
+                  const SizedBox(height: 16),
+                  Text(
+                      isWorking ? "No one is currently working." : "No one has checked out yet.",
+                      style: TextStyle(color: secondaryTextColor, fontSize: 16)
+                  ),
+                ],
+              )
+          );
         }
 
         return ListView.builder(
@@ -80,7 +164,7 @@ class AdminDailyStatusScreen extends StatelessWidget {
 
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
-              color: Theme.of(context).cardColor, // 🔥 Dynamic Card
+              color: Theme.of(context).cardColor,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: isDarkMode ? Colors.white10 : Colors.transparent),

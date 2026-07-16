@@ -13,7 +13,38 @@ class EmployeeHistoryScreen extends StatefulWidget {
 
 class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
   final String? currentUserId = FirebaseAuth.instance.currentUser?.uid;
-  bool _isLeaveHistory = true; // 🔥 Custom Tabs මාරු කරන්න හදපු State එක
+  bool _isLeaveHistory = true;
+
+  // 🔥 අලුතින් එකතු කරපු Date Range State එක
+  DateTimeRange? _selectedDateRange;
+
+  // 🔥 Date Picker එක ඕපන් කරන Function එක
+  void _pickDateRange() async {
+    DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)), // ඉස්සරහටත් බලන්න පුළුවන් වෙන්න
+      initialDateRange: _selectedDateRange,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: AppColors.mainAccent, // Header background color
+              onPrimary: Colors.white, // Header text color
+              onSurface: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black, // Body text color
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedDateRange = picked;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +59,17 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: primaryText),
+        actions: [
+          // 🔥 Filter Button එක AppBar එකට දැම්මා
+          IconButton(
+            icon: Icon(Icons.date_range, color: _selectedDateRange != null ? AppColors.mainAccent : primaryText),
+            onPressed: _pickDateRange,
+            tooltip: 'Filter by Date',
+          ),
+        ],
       ),
       body: Column(
         children: [
-          // 🔴 ඔයාගේ පරණ Custom Tabs ඩිසයින් එක (Leave History & Attendance)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
@@ -54,9 +92,40 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
               ],
             ),
           ),
+
+          // 🔥 ෆිල්ටර් එකක් දාලා තියෙනවා නම් ඒක පෙන්වන්න සහ Clear කරන්න අලුත් කෑල්ල
+          if (_selectedDateRange != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Filtered: ${DateFormat('MMM dd, yyyy').format(_selectedDateRange!.start)} - ${DateFormat('MMM dd, yyyy').format(_selectedDateRange!.end)}',
+                    style: TextStyle(color: AppColors.mainAccent, fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  InkWell(
+                    onTap: () => setState(() => _selectedDateRange = null),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.clear, color: Colors.redAccent, size: 14),
+                          SizedBox(width: 4),
+                          Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  )
+                ],
+              ),
+            ),
           const SizedBox(height: 10),
 
-          // 🔴 Content Area එක (Tab එක අනුව මාරු වෙනවා)
           Expanded(
             child: _isLeaveHistory
                 ? _buildLeaveHistoryList(isDark, primaryText, secondaryText)
@@ -67,7 +136,6 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
     );
   }
 
-  // 🔥 Custom Tab හදන Widget එක
   Widget _buildCustomTab({required IconData icon, required String text, required bool isSelected, required VoidCallback onTap, required bool isDark}) {
     return GestureDetector(
       onTap: onTap,
@@ -85,7 +153,7 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
           const SizedBox(height: 8),
           Container(
             height: 3,
-            width: 80, // නිල් පාට ඉරේ දිග
+            width: 80,
             decoration: BoxDecoration(
               color: isSelected ? AppColors.mainAccent : Colors.transparent,
               borderRadius: BorderRadius.circular(2),
@@ -97,7 +165,7 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
   }
 
   // =========================================================
-  // 1. LEAVE HISTORY ලිස්ට් එක (Real-time)
+  // 1. LEAVE HISTORY ලිස්ට් එක
   // =========================================================
   Widget _buildLeaveHistoryList(bool isDark, Color primaryText, Color secondaryText) {
     if (currentUserId == null || currentUserId!.isEmpty) {
@@ -115,19 +183,29 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
         }
 
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.history_toggle_off, size: 70, color: Colors.grey.shade400),
-                const SizedBox(height: 16),
-                Text('No leave history found.', style: TextStyle(color: secondaryText, fontSize: 16)),
-              ],
-            ),
-          );
+          return _buildNoDataWidget('No leave history found.', Icons.history_toggle_off, secondaryText);
         }
 
-        var leaveDocs = snapshot.data!.docs;
+        // 🔥 මෙතනින් තමයි Date Range එකට ගැලපෙන ඒවා විතරක් Filter කරගන්නේ
+        var leaveDocs = snapshot.data!.docs.where((doc) {
+          if (_selectedDateRange == null) return true; // ෆිල්ටර් කරලා නැත්නම් ඔක්කොම යවනවා
+
+          var data = doc.data() as Map<String, dynamic>;
+          Timestamp? appliedAtTs = data['appliedAt'] as Timestamp?;
+
+          if (appliedAtTs == null) return true;
+
+          DateTime dt = appliedAtTs.toDate();
+          DateTime start = _selectedDateRange!.start;
+          DateTime end = _selectedDateRange!.end.add(const Duration(hours: 23, minutes: 59, seconds: 59)); // දවසේ අන්තිම වෙනකන්
+
+          return dt.isAfter(start) && dt.isBefore(end);
+        }).toList();
+
+        if (leaveDocs.isEmpty) {
+          return _buildNoDataWidget('No leaves found for selected dates.', Icons.event_busy, secondaryText);
+        }
+
         leaveDocs.sort((a, b) {
           var aData = a.data() as Map<String, dynamic>;
           var bData = b.data() as Map<String, dynamic>;
@@ -150,8 +228,6 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
             String fromDate = leaveData['fromDate'] ?? '';
             String toDate = leaveData['toDate'] ?? '';
             String status = leaveData['status'] ?? 'Pending';
-
-            // 🔥 HR එකෙන් දාපු Notice එක ගන්නවා
             String hrNotice = leaveData['hrNotice'] ?? '';
 
             Timestamp? appliedAtTs = leaveData['appliedAt'] as Timestamp?;
@@ -217,7 +293,6 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
                   const SizedBox(height: 8),
                   Text('Reason: $reason', style: TextStyle(fontSize: 13, color: secondaryText)),
 
-                  // 🔥 HR එකෙන් මැසේජ් එකක් එවලා තියෙනවා නම් විතරක් මේ පෙට්ටිය පෙන්නනවා
                   if (hrNotice.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Container(
@@ -256,7 +331,7 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
   }
 
   // =========================================================
-  // 2. ATTENDANCE HISTORY ලිස්ට් එක (Real-time Firebase එකෙන්)
+  // 2. ATTENDANCE HISTORY ලිස්ට් එක
   // =========================================================
   Widget _buildAttendanceList(bool isDark, Color primaryText, Color secondaryText) {
     if (currentUserId == null || currentUserId!.isEmpty) {
@@ -264,7 +339,6 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
     }
 
     return StreamBuilder<QuerySnapshot>(
-      // 🔥 Firebase එකේ attendance collection එකෙන් ඩේටා ගන්නවා
       stream: FirebaseFirestore.instance
           .collection('attendance')
           .where('userId', isEqualTo: currentUserId)
@@ -275,20 +349,36 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
         }
 
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.co_present, size: 70, color: Colors.grey.shade400),
-                const SizedBox(height: 16),
-                Text('No attendance records found.', style: TextStyle(color: secondaryText, fontSize: 16)),
-              ],
-            ),
-          );
+          return _buildNoDataWidget('No attendance records found.', Icons.co_present, secondaryText);
         }
 
-        var attendanceDocs = snapshot.data!.docs;
-        // 🔥 අලුත්ම Attendance එක උඩින් පේන්න Sort කරනවා
+        // 🔥 මෙතනින් Attendance දවස් ටික Filter කරනවා
+        var attendanceDocs = snapshot.data!.docs.where((doc) {
+          if (_selectedDateRange == null) return true;
+
+          var data = doc.data() as Map<String, dynamic>;
+          DateTime? dt;
+
+          if (data['timestamp'] != null) {
+            dt = (data['timestamp'] as Timestamp).toDate();
+          } else if (data['date'] != null) {
+            try {
+              dt = DateFormat('yyyy-MM-dd').parse(data['date']);
+            } catch (e) {}
+          }
+
+          if (dt == null) return true;
+
+          DateTime start = _selectedDateRange!.start;
+          DateTime end = _selectedDateRange!.end.add(const Duration(hours: 23, minutes: 59, seconds: 59));
+
+          return dt.isAfter(start) && dt.isBefore(end);
+        }).toList();
+
+        if (attendanceDocs.isEmpty) {
+          return _buildNoDataWidget('No attendance found for selected dates.', Icons.event_busy, secondaryText);
+        }
+
         attendanceDocs.sort((a, b) {
           var aData = a.data() as Map<String, dynamic>;
           var bData = b.data() as Map<String, dynamic>;
@@ -308,12 +398,10 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
           itemBuilder: (context, index) {
             var attData = attendanceDocs[index].data() as Map<String, dynamic>;
 
-            // ඩේටාබේස් එකේ තියෙන ෆීල්ඩ් නම්
             String date = attData['date'] ?? 'N/A';
-            String checkIn = attData['checkIn'] ?? '--:--';
-            String checkOut = attData['checkOut'] ?? '--:--';
+            String checkIn = attData['checkInTime'] ?? attData['checkIn'] ?? '--:--';
+            String checkOut = attData['checkOutTime'] ?? attData['checkOut'] ?? '--:--';
 
-            // 🔥 Status එක හදාගන්න විදිහ
             String status = attData['status'] ?? '';
             if (status.isEmpty) {
               if (checkIn != '--:--') {
@@ -371,6 +459,20 @@ class _EmployeeHistoryScreenState extends State<EmployeeHistoryScreen> {
           },
         );
       },
+    );
+  }
+
+  // දත්ත නැති වුණාම පෙන්වන පොදු විජට් එක
+  Widget _buildNoDataWidget(String text, IconData icon, Color textColor) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 70, color: Colors.grey.shade400),
+          const SizedBox(height: 16),
+          Text(text, style: TextStyle(color: textColor, fontSize: 16)),
+        ],
+      ),
     );
   }
 }

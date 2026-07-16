@@ -14,8 +14,9 @@ import '../admin/admin_leave_requests_screen.dart';
 import '../admin/admin_daily_status_screen.dart';
 import '../admin/admin_announcements_screen.dart';
 import '../chat/chat_list_screen.dart';
-// 🔥 Live Track Screen එක Import කළා
 import '../admin/admin_live_track_screen.dart';
+// 🔥 Reports Screen එක Import කළා
+import '../hr/hr_reports_screen.dart';
 
 import '../../themes/app_theme.dart';
 import '../../providers/theme_provider.dart';
@@ -64,14 +65,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
     double screenWidth = MediaQuery.of(context).size.width;
     bool isLargeWebScreen = screenWidth > 1100;
 
-    // 🔥 Index 5 විදිහට AdminLiveTrackScreen එක අගටම දැම්මා (පරණ ඒවා වෙනස් නොකර)
+    // 🔥 Index 6 විදිහට HrReportsScreen එක ඇතුලත් කළා
     final List<Widget> mainPages = [
       _WebDashboardContent(onOpenSubPage: _openSubPage),
       const AdminAttendanceScreen(),
       const AdminAnnouncementsScreen(),
       ChatListScreen(),
       ProfileScreen(onOpenSubPage: _openSubPage),
-      const AdminLiveTrackScreen(), // <--- 5
+      const AdminLiveTrackScreen(),
+      const HrReportsScreen(), // <--- 6
     ];
 
     String appBarTitle = _subPageTitle ?? (
@@ -79,7 +81,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
         _currentIndex == 1 ? 'Attendance' :
         _currentIndex == 2 ? 'Announcements' :
         _currentIndex == 3 ? 'Chat Portal' :
-        _currentIndex == 4 ? 'My Profile' : 'Live Tracking' // 🔥 Index 5
+        _currentIndex == 4 ? 'My Profile' :
+        _currentIndex == 5 ? 'Live Tracking' : 'Reports & Exports' // 🔥 Index 6
     );
 
     return Scaffold(
@@ -116,8 +119,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         _buildSidebarTile(1, 'Attendance', Icons.co_present),
                         _buildSidebarTile(2, 'Announces', Icons.campaign),
                         _buildSidebarTile(3, 'Chat Portal', Icons.chat),
+                        _buildSidebarTile(5, 'Live Track', Icons.location_on),
+                        _buildSidebarTile(6, 'Reports', Icons.assessment), // 🔥 අලුත් Reports Tab එක
                         _buildSidebarTile(4, 'My Settings', Icons.settings),
-                        _buildSidebarTile(5, 'Live Track', Icons.location_on), // 🔥 Sidebar එකේ අගට දැම්මා
                       ],
                     ),
                   ),
@@ -184,7 +188,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                                 try {
                                   bgImage = MemoryImage(base64Decode(base64String));
                                 } catch (e) {
-                                  print("Error decoding base64: $e");
+                                  debugPrint("Error decoding base64: $e");
                                 }
                               }
                             }
@@ -235,7 +239,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ],
       ),
 
-      // 🔥 Mobile Menu එක ඔයාගේ පරණ එකමයි. Error එන්නෙ නැතිවෙන්න index එක 4 පනිනවා නම් 0ට සෙට් වෙන්න හැදුවා.
       bottomNavigationBar: !isLargeWebScreen
           ? BottomNavigationBar(
         currentIndex: _currentIndex > 4 ? 0 : _currentIndex,
@@ -374,8 +377,10 @@ class _WebDashboardContent extends StatelessWidget {
                                                         _buildActionButton(context, 'Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => onOpenSubPage(const GenerateQRScreen(), 'Generate QR Code')),
                                                         _buildActionButton(context, 'Leave Requests', Icons.event_note, AppColors.magentaAccent, () => onOpenSubPage(const AdminLeaveRequestsScreen(), 'Leave Requests')),
                                                         _buildActionButton(context, 'Daily Status', Icons.fact_check, AppColors.tealAccent, () => onOpenSubPage(const AdminDailyStatusScreen(initialIndex: 0), 'Daily Status')),
-                                                        _buildActionButton(context, 'Reports', Icons.assessment, AppColors.orangeAccent, () => _showMsg(context, 'Reports Screen Coming Soon!')),
-                                                        // 🔥 Grid එකේ Live Track බට්න් එකෙන් කෙලින්ම Map එක ඕපන් වෙනවා
+
+                                                        // 🔥 Reports බට්න් එකට දැන් Reports Screen එක Link කරලා තියෙන්නේ
+                                                        _buildActionButton(context, 'Reports', Icons.assessment, AppColors.orangeAccent, () => onOpenSubPage(const HrReportsScreen(), 'Reports & Exports')),
+
                                                         _buildActionButton(context, 'Live Track', Icons.location_on, Colors.redAccent, () => onOpenSubPage(const AdminLiveTrackScreen(), 'Live Tracking')),
                                                       ],
                                                     );
@@ -437,8 +442,6 @@ class _WebDashboardContent extends StatelessWidget {
         }
     );
   }
-
-  void _showMsg(BuildContext context, String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   Widget _buildStatCard(BuildContext context, String title, String val, IconData icon, Color iconColor) {
     bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
