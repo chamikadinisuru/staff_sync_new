@@ -15,7 +15,6 @@ import '../admin/admin_daily_status_screen.dart';
 import '../admin/admin_announcements_screen.dart';
 import '../chat/chat_list_screen.dart';
 import '../admin/admin_live_track_screen.dart';
-// 🔥 Reports Screen එක Import කළා
 import '../hr/hr_reports_screen.dart';
 
 import '../../themes/app_theme.dart';
@@ -65,7 +64,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     double screenWidth = MediaQuery.of(context).size.width;
     bool isLargeWebScreen = screenWidth > 1100;
 
-    // 🔥 Index 6 විදිහට HrReportsScreen එක ඇතුලත් කළා
     final List<Widget> mainPages = [
       _WebDashboardContent(onOpenSubPage: _openSubPage),
       const AdminAttendanceScreen(),
@@ -73,7 +71,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ChatListScreen(),
       ProfileScreen(onOpenSubPage: _openSubPage),
       const AdminLiveTrackScreen(),
-      const HrReportsScreen(), // <--- 6
+      const HrReportsScreen(),
     ];
 
     String appBarTitle = _subPageTitle ?? (
@@ -82,7 +80,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         _currentIndex == 2 ? 'Announcements' :
         _currentIndex == 3 ? 'Chat Portal' :
         _currentIndex == 4 ? 'My Profile' :
-        _currentIndex == 5 ? 'Live Tracking' : 'Reports & Exports' // 🔥 Index 6
+        _currentIndex == 5 ? 'Live Tracking' : 'Reports & Exports'
     );
 
     return Scaffold(
@@ -120,7 +118,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         _buildSidebarTile(2, 'Announces', Icons.campaign),
                         _buildSidebarTile(3, 'Chat Portal', Icons.chat),
                         _buildSidebarTile(5, 'Live Track', Icons.location_on),
-                        _buildSidebarTile(6, 'Reports', Icons.assessment), // 🔥 අලුත් Reports Tab එක
+                        _buildSidebarTile(6, 'Reports', Icons.assessment),
                         _buildSidebarTile(4, 'My Settings', Icons.settings),
                       ],
                     ),
@@ -377,10 +375,7 @@ class _WebDashboardContent extends StatelessWidget {
                                                         _buildActionButton(context, 'Generate QR', Icons.qr_code_2, AppColors.purpleAccent, () => onOpenSubPage(const GenerateQRScreen(), 'Generate QR Code')),
                                                         _buildActionButton(context, 'Leave Requests', Icons.event_note, AppColors.magentaAccent, () => onOpenSubPage(const AdminLeaveRequestsScreen(), 'Leave Requests')),
                                                         _buildActionButton(context, 'Daily Status', Icons.fact_check, AppColors.tealAccent, () => onOpenSubPage(const AdminDailyStatusScreen(initialIndex: 0), 'Daily Status')),
-
-                                                        // 🔥 Reports බට්න් එකට දැන් Reports Screen එක Link කරලා තියෙන්නේ
                                                         _buildActionButton(context, 'Reports', Icons.assessment, AppColors.orangeAccent, () => onOpenSubPage(const HrReportsScreen(), 'Reports & Exports')),
-
                                                         _buildActionButton(context, 'Live Track', Icons.location_on, Colors.redAccent, () => onOpenSubPage(const AdminLiveTrackScreen(), 'Live Tracking')),
                                                       ],
                                                     );
@@ -430,6 +425,11 @@ class _WebDashboardContent extends StatelessWidget {
                                       ),
                                     ],
                                   ),
+
+                                  const SizedBox(height: 40),
+                                  // 🔥 Chart එක දැන් පේජ් එකේ යටින්ම (Bottom) පෙන්වයි
+                                  const _WeeklyAttendanceChartWidget(),
+                                  const SizedBox(height: 24),
                                 ],
                               ),
                             );
@@ -527,6 +527,142 @@ class _WebDashboardContent extends StatelessWidget {
             ]),
           ),
           const Text('Today', style: TextStyle(fontSize: 12, color: Colors.grey)),
+        ],
+      ),
+    );
+  }
+}
+
+// =========================================================================
+// 🔥 NEW: Weekly Attendance Trend Chart (Custom Widget with Real Data)
+// =========================================================================
+class _WeeklyAttendanceChartWidget extends StatelessWidget {
+  const _WeeklyAttendanceChartWidget({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    Color primaryTextColor = isDarkMode ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    Color secondaryTextColor = isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+
+    // දවස් 6 කට කලින් දවස හොයාගන්නවා (අද දවසත් එක්ක දවස් 7යි)
+    DateTime sevenDaysAgoDate = DateTime.now().subtract(const Duration(days: 6));
+    String sevenDaysAgoStr = DateFormat('yyyy-MM-dd').format(sevenDaysAgoDate);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDarkMode ? [] : [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Weekly Attendance Trend', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: primaryTextColor)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.mainAccent.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text('Last 7 Days', style: TextStyle(color: AppColors.mainAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('attendance')
+                .where('date', isGreaterThanOrEqualTo: sevenDaysAgoStr)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+              }
+
+              // දවස් 7ට අදාල දත්ත ගබඩා කරන්න Map එකක් හදාගන්නවා
+              Map<String, int> dailyCounts = {};
+              List<String> last7DaysStr = [];
+              List<String> last7DaysLabels = [];
+
+              for (int i = 6; i >= 0; i--) {
+                DateTime d = DateTime.now().subtract(Duration(days: i));
+                String dateKey = DateFormat('yyyy-MM-dd').format(d);
+                String label = DateFormat('EEE').format(d); // e.g. Mon, Tue
+                last7DaysStr.add(dateKey);
+                last7DaysLabels.add(label);
+                dailyCounts[dateKey] = 0;
+              }
+
+              if (snapshot.hasData) {
+                for (var doc in snapshot.data!.docs) {
+                  var data = doc.data() as Map<String, dynamic>;
+                  String date = data['date'] ?? '';
+                  if (dailyCounts.containsKey(date)) {
+                    dailyCounts[date] = dailyCounts[date]! + 1;
+                  }
+                }
+              }
+
+              // Chart එකේ උපරිම උස හොයාගන්නවා (Max value)
+              int maxCount = 0;
+              for (int count in dailyCounts.values) {
+                if (count > maxCount) maxCount = count;
+              }
+              if (maxCount < 5) maxCount = 5; // Chart එක ගොඩක් කොට නොවෙන්න අවම අගයක් දෙනවා
+
+              return SizedBox(
+                height: 200,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(7, (index) {
+                    String dateKey = last7DaysStr[index];
+                    String label = last7DaysLabels[index];
+                    int count = dailyCounts[dateKey]!;
+
+                    // ප්‍රතිශතය හොයාගෙන Bar එකේ උස හදනවා
+                    double heightPercent = count / maxCount;
+
+                    return Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          // අගය පෙන්වන Label එක
+                          Text(count.toString(), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: primaryTextColor)),
+                          const SizedBox(height: 8),
+                          // 📊 Animated Bar එක
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 500),
+                            curve: Curves.easeOut,
+                            height: 140 * heightPercent,
+                            width: 35,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [AppColors.mainAccent, AppColors.mainAccent.withOpacity(0.6)],
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // දවසේ නම
+                          Text(label, style: TextStyle(fontSize: 12, color: secondaryTextColor, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );

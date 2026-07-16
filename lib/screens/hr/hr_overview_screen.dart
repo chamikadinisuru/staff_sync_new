@@ -27,7 +27,6 @@ class HrOverviewScreen extends StatelessWidget {
           // 🔴 4 Summary Cards (Responsive Layout)
           LayoutBuilder(
             builder: (context, constraints) {
-              // Screen එකේ පළල අනුව පේළියට කීයක් එනවද තීරණය කරනවා
               if (constraints.maxWidth > 1100) {
                 return Row(
                   children: [
@@ -296,7 +295,10 @@ class HrOverviewScreen extends StatelessWidget {
       children: [
         Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
         const SizedBox(width: 12),
-        Text(text, style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.w500)),
+        // 🔥 Layout Error එක එන්නේ නැති වෙන්න Expanded එකක් දැම්මා
+        Expanded(
+            child: Text(text, style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)
+        ),
       ],
     );
   }
@@ -312,65 +314,88 @@ class HrOverviewScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text('Pending approvals needing your attention.', style: TextStyle(fontSize: 13, color: secondaryText)),
           const SizedBox(height: 24),
+
+          // 🔥 Users Collection එකෙනුත් ඩේටා අරන් අඳුනගන්නවා (Unknown නම හදන්න)
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('leaves').where('status', isEqualTo: 'Pending').snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));
+            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            builder: (context, userSnapshot) {
+
+              Map<String, String> userNames = {};
+              if (userSnapshot.hasData) {
+                for (var doc in userSnapshot.data!.docs) {
+                  userNames[doc.id] = (doc.data() as Map<String, dynamic>)['name'] ?? 'Unknown Employee';
+                }
               }
 
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return SizedBox(
-                  height: 150,
-                  child: Center(child: Text('All caught up! No pending requests.', style: TextStyle(color: secondaryText))),
-                );
-              }
+              return StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('leaves').where('status', isEqualTo: 'Pending').snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const SizedBox(height: 150, child: Center(child: CircularProgressIndicator()));
+                  }
 
-              var pendingLeaves = snapshot.data!.docs;
-              pendingLeaves.sort((a, b) {
-                var aTime = (a.data() as Map<String, dynamic>)['appliedAt'] as Timestamp?;
-                var bTime = (b.data() as Map<String, dynamic>)['appliedAt'] as Timestamp?;
-                if (aTime == null || bTime == null) return 0;
-                return bTime.compareTo(aTime);
-              });
+                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                    return SizedBox(
+                      height: 150,
+                      child: Center(child: Text('All caught up! No pending requests.', style: TextStyle(color: secondaryText))),
+                    );
+                  }
 
-              int displayCount = pendingLeaves.length > 4 ? 4 : pendingLeaves.length;
+                  var pendingLeaves = snapshot.data!.docs;
+                  pendingLeaves.sort((a, b) {
+                    var aTime = (a.data() as Map<String, dynamic>)['appliedAt'] as Timestamp?;
+                    var bTime = (b.data() as Map<String, dynamic>)['appliedAt'] as Timestamp?;
+                    if (aTime == null || bTime == null) return 0;
+                    return bTime.compareTo(aTime);
+                  });
 
-              return Column(
-                children: List.generate(displayCount, (index) {
-                  var data = pendingLeaves[index].data() as Map<String, dynamic>;
-                  String empName = data['empName'] ?? 'Unknown Employee';
-                  String leaveType = data['type'] ?? 'Leave';
-                  String fromDate = data['fromDate'] ?? '';
+                  int displayCount = pendingLeaves.length > 4 ? 4 : pendingLeaves.length;
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16.0),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: Colors.orange.withOpacity(0.1),
-                          child: const Icon(Icons.pending_actions, color: Colors.orange, size: 20),
+                  return Column(
+                    children: List.generate(displayCount, (index) {
+                      var data = pendingLeaves[index].data() as Map<String, dynamic>;
+
+                      // 🔥 UserId එකෙන් නම හොයනවා (Unknown නම්)
+                      String uid = data['userId'] ?? data['uid'] ?? '';
+                      String empName = data['name'] ?? data['empName'] ?? data['userName'] ?? '';
+
+                      if (empName.isEmpty || empName == 'Unknown' || empName == 'Unknown Employee') {
+                        empName = userNames.containsKey(uid) ? userNames[uid]! : 'Unknown Employee';
+                      }
+
+                      String leaveType = data['type'] ?? data['leaveType'] ?? 'Leave';
+                      String fromDate = data['fromDate'] ?? data['startDate'] ?? '';
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16.0),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Colors.orange.withOpacity(0.1),
+                              child: const Icon(Icons.pending_actions, color: Colors.orange, size: 20),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(empName, style: TextStyle(fontWeight: FontWeight.bold, color: primaryText, fontSize: 15)),
+                                  const SizedBox(height: 4),
+                                  Text('$leaveType • $fromDate', style: TextStyle(color: secondaryText, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                              child: const Text('Pending', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 11)),
+                            )
+                          ],
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(empName, style: TextStyle(fontWeight: FontWeight.bold, color: primaryText, fontSize: 15)),
-                              const SizedBox(height: 4),
-                              Text('$leaveType • $fromDate', style: TextStyle(color: secondaryText, fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                          child: const Text('Pending', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 11)),
-                        )
-                      ],
-                    ),
+                      );
+                    }),
                   );
-                }),
+                },
               );
             },
           ),
