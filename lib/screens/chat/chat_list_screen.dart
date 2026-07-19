@@ -1,3 +1,4 @@
+import 'dart:convert'; // 🔥 Base64 Image Decode කරන්න
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -16,18 +17,24 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
   late TabController _tabController;
   final String? currentUserId = FirebaseAuth.instance.currentUser?.uid;
 
+  // 🔥 Search වලට ඕනේ කරන Variables
+  bool _isSearching = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
-      setState(() {}); // Tab එක මාරු වෙද්දි FAB එක Update වෙන්න
+      setState(() {});
     });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -61,10 +68,19 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
                         String name = userData['name'] ?? 'Unknown';
                         String role = userData['role'] ?? 'Employee';
 
+                        ImageProvider? profileImage;
+                        String? base64String = userData['profileImageBase64'];
+                        if (base64String != null && base64String.isNotEmpty) {
+                          try {
+                            profileImage = MemoryImage(base64Decode(base64String));
+                          } catch (e) {}
+                        }
+
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: const Color(0xFF4A72FF).withOpacity(0.2),
-                            child: const Icon(Icons.person, color: Color(0xFF4A72FF)),
+                            backgroundImage: profileImage,
+                            child: profileImage == null ? const Icon(Icons.person, color: Color(0xFF4A72FF)) : null,
                           ),
                           title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(role, style: const TextStyle(fontSize: 12, color: Colors.grey)),
@@ -139,6 +155,14 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
                               String name = userData['name'] ?? 'Unknown';
                               String role = userData['role'] ?? 'Employee';
 
+                              ImageProvider? profileImage;
+                              String? base64String = userData['profileImageBase64'];
+                              if (base64String != null && base64String.isNotEmpty) {
+                                try {
+                                  profileImage = MemoryImage(base64Decode(base64String));
+                                } catch (e) {}
+                              }
+
                               bool isSelected = selectedUsers.contains(userId);
 
                               return CheckboxListTile(
@@ -148,7 +172,8 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
                                 subtitle: Text(role, style: const TextStyle(fontSize: 12, color: Colors.grey)),
                                 secondary: CircleAvatar(
                                   backgroundColor: const Color(0xFF4A72FF).withOpacity(0.2),
-                                  child: const Icon(Icons.person, color: Color(0xFF4A72FF)),
+                                  backgroundImage: profileImage,
+                                  child: profileImage == null ? const Icon(Icons.person, color: Color(0xFF4A72FF)) : null,
                                 ),
                                 onChanged: (bool? val) {
                                   setModalState(() {
@@ -244,6 +269,24 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
     )));
   }
 
+  // 🔥 Chat එකක් මකන එක
+  Future<bool> _confirmDelete(BuildContext context, bool isGroup) async {
+    return await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove Chat'),
+        content: Text(isGroup ? 'Do you want to leave this group?' : 'Do you want to delete this chat permanently?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove', style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    ) ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -266,13 +309,44 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 🔥 Search Bar එක හදපු තැන
               Padding(
                 padding: const EdgeInsets.only(left: 32, right: 32, top: 40, bottom: 20),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Chat Portal', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: primaryText)),
-                    IconButton(icon: Icon(Icons.search, color: primaryText), onPressed: () {})
+                    if (!_isSearching)
+                      Text('Chat Portal', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: primaryText))
+                    else
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: true,
+                          style: TextStyle(color: primaryText),
+                          decoration: InputDecoration(
+                            hintText: 'Search chats...',
+                            hintStyle: TextStyle(color: secondaryText),
+                            border: InputBorder.none,
+                          ),
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value.toLowerCase();
+                            });
+                          },
+                        ),
+                      ),
+                    IconButton(
+                      icon: Icon(_isSearching ? Icons.close : Icons.search, color: primaryText),
+                      onPressed: () {
+                        setState(() {
+                          _isSearching = !_isSearching;
+                          if (!_isSearching) {
+                            _searchController.clear();
+                            _searchQuery = '';
+                          }
+                        });
+                      },
+                    )
                   ],
                 ),
               ),
@@ -320,7 +394,6 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text("No direct messages yet."));
 
-        // 🔥 Auto-ordering logic: Alawys sorts by latest message time
         List<QueryDocumentSnapshot> docs = snapshot.data!.docs.toList();
         docs.sort((a, b) {
           var aData = a.data() as Map<String, dynamic>;
@@ -330,7 +403,7 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
           if (aTime == null && bTime == null) return 0;
           if (aTime == null) return 1;
           if (bTime == null) return -1;
-          return bTime.compareTo(aTime); // Descending order (newest top)
+          return bTime.compareTo(aTime);
         });
 
         return ListView.builder(
@@ -351,32 +424,60 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
             return FutureBuilder<DocumentSnapshot>(
               future: FirebaseFirestore.instance.collection('users').doc(otherUserId).get(),
               builder: (context, userSnap) {
-                String name = 'Loading...';
-                if (userSnap.hasData && userSnap.data!.exists) {
-                  name = (userSnap.data!.data() as Map<String, dynamic>)['name'] ?? 'Unknown';
+                if (!userSnap.hasData) return const SizedBox.shrink();
+
+                var userData = userSnap.data!.data() as Map<String, dynamic>? ?? {};
+                String name = userData['name'] ?? 'Unknown';
+
+                // 🔥 Search Filter එක
+                if (_searchQuery.isNotEmpty && !name.toLowerCase().contains(_searchQuery)) {
+                  return const SizedBox.shrink();
                 }
 
-                return _buildCustomChatTile(
-                    name: name,
-                    lastMessage: lastMessage,
-                    time: timeStr,
-                    unreadCount: unreadCount,
-                    cardColor: cardColor,
-                    primaryText: primaryText,
-                    secondaryText: secondaryText,
-                    isDark: isDark,
-                    onTap: () {
-                      FirebaseFirestore.instance.collection('chats').doc(chatId).set({
-                        'unread_$currentUserId': 0,
-                      }, SetOptions(merge: true));
+                ImageProvider? profileImage;
+                String? base64String = userData['profileImageBase64'];
+                if (base64String != null && base64String.isNotEmpty) {
+                  try {
+                    profileImage = MemoryImage(base64Decode(base64String));
+                  } catch (e) {}
+                }
 
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomScreen(
-                        chatId: chatId,
-                        chatName: name,
-                        isGroup: false,
-                        receiverId: otherUserId,
-                      )));
-                    }
+                return Dismissible(
+                  key: Key(chatId),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(16)),
+                    child: const Icon(Icons.delete, color: Colors.white),
+                  ),
+                  confirmDismiss: (direction) => _confirmDelete(context, false),
+                  onDismissed: (direction) {
+                    FirebaseFirestore.instance.collection('chats').doc(chatId).delete();
+                  },
+                  child: _buildCustomChatTile(
+                      name: name,
+                      lastMessage: lastMessage,
+                      time: timeStr,
+                      unreadCount: unreadCount,
+                      profileImage: profileImage,
+                      cardColor: cardColor,
+                      primaryText: primaryText,
+                      secondaryText: secondaryText,
+                      isDark: isDark,
+                      onTap: () {
+                        FirebaseFirestore.instance.collection('chats').doc(chatId).set({
+                          'unread_$currentUserId': 0,
+                        }, SetOptions(merge: true));
+
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomScreen(
+                          chatId: chatId,
+                          chatName: name,
+                          isGroup: false,
+                          receiverId: otherUserId,
+                        )));
+                      }
+                  ),
                 );
               },
             );
@@ -393,7 +494,6 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text("You are not in any groups."));
 
-        // 🔥 Auto-ordering logic for groups
         List<QueryDocumentSnapshot> docs = snapshot.data!.docs.toList();
         docs.sort((a, b) {
           var aData = a.data() as Map<String, dynamic>;
@@ -406,6 +506,16 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
           return bTime.compareTo(aTime);
         });
 
+        // 🔥 Search Filter එක Groups වලට
+        if (_searchQuery.isNotEmpty) {
+          docs = docs.where((doc) {
+            String name = (doc.data() as Map<String, dynamic>)['name'] ?? '';
+            return name.toLowerCase().contains(_searchQuery);
+          }).toList();
+        }
+
+        if (docs.isEmpty) return const Center(child: Text("No groups found."));
+
         return ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           itemCount: docs.length,
@@ -417,31 +527,46 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
             Timestamp? time = data['lastMessageTime'] as Timestamp?;
             String timeStr = time != null ? DateFormat('hh:mm a').format(time.toDate()) : '';
 
-            // 🔥 Group Tab එකෙත් හරියටම Unread Count එක ගන්නවා!
             int unreadCount = data['unread_$currentUserId'] ?? 0;
 
-            return _buildCustomChatTile(
-                name: name,
-                lastMessage: lastMessage,
-                time: timeStr,
-                unreadCount: unreadCount,
-                isGroup: true,
-                cardColor: cardColor,
-                primaryText: primaryText,
-                secondaryText: secondaryText,
-                isDark: isDark,
-                onTap: () {
-                  // Group එක ඕපන් කරද්දි Unread Count එක බින්දුව කරනවා
-                  FirebaseFirestore.instance.collection('groups').doc(groupId).set({
-                    'unread_$currentUserId': 0,
-                  }, SetOptions(merge: true));
+            return Dismissible(
+              key: Key(groupId),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 20),
+                decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.exit_to_app, color: Colors.white),
+              ),
+              confirmDismiss: (direction) => _confirmDelete(context, true),
+              onDismissed: (direction) {
+                // Group එකෙන් අයින් වෙන එක (Delete වෙනුවට arrayRemove පාවිච්චි කරනවා)
+                FirebaseFirestore.instance.collection('groups').doc(groupId).update({
+                  'members': FieldValue.arrayRemove([currentUserId])
+                });
+              },
+              child: _buildCustomChatTile(
+                  name: name,
+                  lastMessage: lastMessage,
+                  time: timeStr,
+                  unreadCount: unreadCount,
+                  isGroup: true,
+                  cardColor: cardColor,
+                  primaryText: primaryText,
+                  secondaryText: secondaryText,
+                  isDark: isDark,
+                  onTap: () {
+                    FirebaseFirestore.instance.collection('groups').doc(groupId).set({
+                      'unread_$currentUserId': 0,
+                    }, SetOptions(merge: true));
 
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomScreen(
-                    chatId: groupId,
-                    chatName: name,
-                    isGroup: true,
-                  )));
-                }
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => ChatRoomScreen(
+                      chatId: groupId,
+                      chatName: name,
+                      isGroup: true,
+                    )));
+                  }
+              ),
             );
           },
         );
@@ -449,13 +574,13 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
     );
   }
 
-  // Mobile Layout Crashes වලින් බේරෙන්න හදපු Custom Row Tile එක
   Widget _buildCustomChatTile({
     required String name,
     required String lastMessage,
     required String time,
     required int unreadCount,
     bool isGroup = false,
+    ImageProvider? profileImage, // 🔥 මේක අලුතින් එකතු කළා
     required Color cardColor,
     required Color primaryText,
     required Color secondaryText,
@@ -481,10 +606,10 @@ class _ChatListScreenState extends State<ChatListScreen> with SingleTickerProvid
                 CircleAvatar(
                   radius: 24,
                   backgroundColor: isGroup ? Colors.orangeAccent.withOpacity(0.2) : const Color(0xFF4A72FF).withOpacity(0.2),
-                  child: Icon(
-                    isGroup ? Icons.group : Icons.person,
-                    color: isGroup ? Colors.orangeAccent : const Color(0xFF4A72FF),
-                  ),
+                  backgroundImage: profileImage,
+                  child: profileImage == null
+                      ? Icon(isGroup ? Icons.group : Icons.person, color: isGroup ? Colors.orangeAccent : const Color(0xFF4A72FF))
+                      : null,
                 ),
                 const SizedBox(width: 16),
 

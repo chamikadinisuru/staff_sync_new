@@ -1,3 +1,4 @@
+import 'dart:convert'; // 🔥 Base64 Image Decode කරන්න මේක අලුතින් දැම්මා
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -160,6 +161,17 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                               String empId = user['employeeId'] ?? 'N/A';
                               String initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
 
+                              // 🔥 Profile Image එක Decode කරන කෑල්ල
+                              ImageProvider? profileImage;
+                              String? base64String = user['profileImageBase64'];
+                              if (base64String != null && base64String.isNotEmpty) {
+                                try {
+                                  profileImage = MemoryImage(base64Decode(base64String));
+                                } catch (e) {
+                                  // Error එකක් ආවොත් මුකුත් කරන්නේ නෑ
+                                }
+                              }
+
                               var attRecord = attendanceMap[uid];
                               bool isPresent = attRecord != null;
                               String checkIn = isPresent ? (attRecord['checkInTime'] ?? '--:--') : '--:--';
@@ -190,10 +202,14 @@ class _AdminAttendanceScreenState extends State<AdminAttendanceScreen> {
                                   padding: const EdgeInsets.all(16.0),
                                   child: Row(
                                     children: [
+                                      // 🔥 CircleAvatar එක Update කළා
                                       CircleAvatar(
                                         backgroundColor: statusColor.withOpacity(0.1),
                                         radius: 24,
-                                        child: Text(initial, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 18)),
+                                        backgroundImage: profileImage,
+                                        child: profileImage == null
+                                            ? Text(initial, style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 18))
+                                            : null,
                                       ),
                                       const SizedBox(width: 16),
                                       Expanded(

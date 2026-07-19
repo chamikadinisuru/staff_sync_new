@@ -157,13 +157,15 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
                         child: bgImage == null ? const Icon(Icons.person, color: AppColors.mainAccent, size: 30) : null,
                       ),
                       const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Hello, $userName 👋', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 4),
-                          Text(DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()), style: TextStyle(fontSize: 14, color: secondaryColor)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Hello, $userName 👋', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            const SizedBox(height: 4),
+                            Text(DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now()), style: TextStyle(fontSize: 14, color: secondaryColor)),
+                          ],
+                        ),
                       ),
                     ],
                   );
@@ -221,15 +223,14 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 2.0,
+              // 🔥 මෙන්න මේක 2.0 ඉඳන් 1.5 වලට අඩු කළා. දැන් කාඩ් එකේ උස වැඩියි.
+              childAspectRatio: 1.5,
               children: [
                 _buildActionCard(context, 'Scan QR', 'Mark Attendance', Icons.qr_code_scanner, AppColors.mainAccent, () => _showScanOptionsDialog(context)),
                 _buildActionCard(context, 'Apply Leave', 'Request time off', Icons.event_available, AppColors.magentaAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ApplyLeaveScreen()))),
                 _buildActionCard(context, 'History', 'Leaves & Attendance', Icons.history, AppColors.tealAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EmployeeHistoryScreen()))),
                 _buildActionCard(context, 'Chat Portal', 'Team Messages', Icons.chat, AppColors.purpleAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatListScreen()))),
                 _buildActionCard(context, 'Profile', 'Update details', Icons.person, AppColors.orangeAccent, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
-
-                // 🔥 මේ Share Location කියන බට්න් එකේ Navigate වෙන කෑල්ල හැදුවා
                 _buildActionCard(context, 'Share Location', 'Live tracking', Icons.share_location, Colors.green, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShareLocationScreen()))),
               ],
             ),
@@ -316,7 +317,7 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
@@ -326,15 +327,25 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         child: Row(
           children: [
             Icon(icon, color: color, size: 24),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).textTheme.bodyLarge?.color)),
+                  // 🔥 Text එක දිග වැඩි වුණොත් කපලා දාන්න හැදුවා
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color)
+                  ),
                   const SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(fontSize: 10, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)),
+                  // 🔥 Subtitle එකත් ඒ විදිහටම හැදුවා
+                  Text(subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: isDarkMode ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)
+                  ),
                 ],
               ),
             ),

@@ -1,3 +1,4 @@
+import 'dart:convert'; // 🔥 Base64 Image Decode කරන්න මේක අලුතින් දැම්මා
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -125,22 +126,49 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                           String name = empData['name'] ?? 'Unknown';
                           String userId = employees[index].id;
 
-                          // Fetching specific day's attendance for each user
-                          return FutureBuilder<QuerySnapshot>(
-                            future: FirebaseFirestore.instance.collection('attendance')
+                          // 🔥 Profile Image එක Decode කරන කෑල්ල
+                          ImageProvider? profileImage;
+                          String? base64String = empData['profileImageBase64'];
+                          if (base64String != null && base64String.isNotEmpty) {
+                            try {
+                              profileImage = MemoryImage(base64Decode(base64String));
+                            } catch (e) {
+                              // Image error එකක් ආවොත් මුකුත් නොකර ඉන්නවා (එතකොට අකුර වැටෙනවා)
+                            }
+                          }
+
+                          return StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance.collection('attendance')
                                 .where('userId', isEqualTo: userId)
                                 .where('date', isEqualTo: formattedDate)
-                                .get(),
+                                .snapshots(),
                             builder: (context, attSnapshot) {
-                              bool isPresent = false;
                               String punchIn = '--:--';
                               String punchOut = '--:--';
+                              String currentStatus = 'Absent';
+                              Color statusColor = Colors.redAccent;
 
                               if (attSnapshot.hasData && attSnapshot.data!.docs.isNotEmpty) {
                                 var attData = attSnapshot.data!.docs.first.data() as Map<String, dynamic>;
-                                isPresent = attData['status'] == 'Present';
-                                punchIn = attData['punchIn'] ?? '--:--';
-                                punchOut = attData['punchOut'] ?? '--:--';
+
+                                punchIn = attData['punchIn'] ?? attData['checkInTime'] ?? '--:--';
+                                punchOut = attData['punchOut'] ?? attData['checkOutTime'] ?? '--:--';
+
+                                if (attData.containsKey('status')) {
+                                  currentStatus = attData['status'];
+                                } else {
+                                  if (punchIn != '--:--') {
+                                    currentStatus = (punchOut != '--:--') ? 'Present' : 'Working';
+                                  }
+                                }
+                              }
+
+                              if (currentStatus == 'Present') {
+                                statusColor = Colors.green;
+                              } else if (currentStatus == 'Working') {
+                                statusColor = Colors.blueAccent;
+                              } else {
+                                statusColor = Colors.redAccent;
                               }
 
                               return Container(
@@ -154,10 +182,14 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                                 ),
                                 child: Row(
                                   children: [
+                                    // 🔥 Profile Picture එක පෙන්වන තැන
                                     CircleAvatar(
                                       radius: 24,
                                       backgroundColor: isDark ? const Color(0xFF2A2A3D) : Colors.grey.shade200,
-                                      child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: TextStyle(color: isDark ? Colors.white : Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 20)),
+                                      backgroundImage: profileImage,
+                                      child: profileImage == null
+                                          ? Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: TextStyle(color: isDark ? Colors.white : Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 20))
+                                          : null,
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
@@ -170,11 +202,11 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                                           const SizedBox(height: 8),
                                           Row(
                                             children: [
-                                              Icon(Icons.login, size: 14, color: Colors.blueAccent),
+                                              const Icon(Icons.login, size: 14, color: Colors.blueAccent),
                                               const SizedBox(width: 4),
                                               Text(punchIn, style: TextStyle(fontSize: 12, color: secondaryText)),
                                               const SizedBox(width: 16),
-                                              Icon(Icons.logout, size: 14, color: Colors.orangeAccent),
+                                              const Icon(Icons.logout, size: 14, color: Colors.orangeAccent),
                                               const SizedBox(width: 4),
                                               Text(punchOut, style: TextStyle(fontSize: 12, color: secondaryText)),
                                             ],
@@ -185,13 +217,13 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                                       decoration: BoxDecoration(
-                                        color: isPresent ? Colors.green.withOpacity(0.1) : Colors.redAccent.withOpacity(0.1),
+                                        color: statusColor.withOpacity(0.1),
                                         borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: isPresent ? Colors.green.withOpacity(0.3) : Colors.redAccent.withOpacity(0.3)),
+                                        border: Border.all(color: statusColor.withOpacity(0.3)),
                                       ),
                                       child: Text(
-                                        isPresent ? 'Present' : 'Absent',
-                                        style: TextStyle(color: isPresent ? Colors.green : Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12),
+                                        currentStatus,
+                                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 12),
                                       ),
                                     )
                                   ],

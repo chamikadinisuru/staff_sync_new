@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -26,7 +27,7 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ (පට්ට Professional පෙනුමක් එන්න)
+      // 🚨 Web එකේදී AppBar එක ඕනේ නෑ
       appBar: !isWebScreen ? AppBar(
         title: Text('Live Staff Tracking', style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.bold)),
         elevation: 1,
@@ -48,6 +49,10 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
           if (!noData) {
             for (var doc in snapshot.data!.docs) {
               var data = doc.data() as Map<String, dynamic>;
+
+              // 💡 User ID එක ගන්නවා (Doc ID එක හෝ userId field එක)
+              String userId = data['userId'] ?? doc.id;
+
               double lat = data['latitude'] ?? 0.0;
               double lng = data['longitude'] ?? 0.0;
               String name = data['name'] ?? 'Unknown';
@@ -81,7 +86,7 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                 ),
               );
 
-              // 📝 List Item එක (Web සහ Mobile දෙකටම ගැලපෙන ලස්සන ඩිසයින් එකක්)
+              // 📝 List Item එක
               staffList.add(
                 Container(
                   margin: const EdgeInsets.only(bottom: 12, left: 16, right: 16),
@@ -93,11 +98,37 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    leading: CircleAvatar(
-                        radius: 24,
-                        backgroundColor: Colors.blueAccent.withOpacity(0.1),
-                        child: const Icon(Icons.person, color: Colors.blueAccent)
+
+                    // 🔥 FutureBuilder එකක් දාලා users collection එකෙන් profile picture එක ගන්නවා
+                    leading: FutureBuilder<DocumentSnapshot>(
+                      future: FirebaseFirestore.instance.collection('users').doc(userId).get(),
+                      builder: (context, userSnapshot) {
+                        ImageProvider? profileImage;
+
+                        if (userSnapshot.hasData && userSnapshot.data!.exists) {
+                          var userData = userSnapshot.data!.data() as Map<String, dynamic>;
+                          String? base64String = userData['profileImageBase64'];
+
+                          if (base64String != null && base64String.isNotEmpty) {
+                            try {
+                              profileImage = MemoryImage(base64Decode(base64String));
+                            } catch (e) {
+                              // error
+                            }
+                          }
+                        }
+
+                        return CircleAvatar(
+                          radius: 24,
+                          backgroundColor: Colors.blueAccent.withOpacity(0.1),
+                          backgroundImage: profileImage,
+                          child: profileImage == null
+                              ? const Icon(Icons.person, color: Colors.blueAccent)
+                              : null,
+                        );
+                      },
                     ),
+
                     title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4.0),
@@ -105,7 +136,7 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                     ),
                     trailing: InkWell(
                       onTap: () {
-                        _mapController.move(position, 16.0); // 🚀 බට්න් එක එබුවම Map එක එයාව හොයාගෙන යනවා!
+                        _mapController.move(position, 16.0); // 🚀 Map එක යොමු කිරීම
                       },
                       borderRadius: BorderRadius.circular(50),
                       child: Container(
@@ -124,14 +155,13 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
           }
 
           // ==========================================
-          // 💻 WEB / DESKTOP LAYOUT (Side-by-Side)
+          // 💻 WEB / DESKTOP LAYOUT
           // ==========================================
           if (isWebScreen) {
             return Row(
               children: [
-                // 🗺️ Map එක වම් පැත්තෙන් (Full Height)
                 Expanded(
-                  flex: 7, // 70% ක් Map එකට
+                  flex: 7,
                   child: Container(
                     margin: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -157,10 +187,8 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                     ),
                   ),
                 ),
-
-                // 📋 List එක දකුණු පැත්තෙන්
                 Expanded(
-                  flex: 3, // 30% ක් List එකට
+                  flex: 3,
                   child: Container(
                     decoration: BoxDecoration(
                       color: Theme.of(context).cardColor,
@@ -175,7 +203,6 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                         ),
                         const Divider(height: 1),
                         const SizedBox(height: 16),
-
                         Expanded(
                           child: noData
                               ? _buildNoDataWidget()
@@ -193,11 +220,10 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
           }
 
           // ==========================================
-          // 📱 MOBILE LAYOUT (Map top, List bottom)
+          // 📱 MOBILE LAYOUT
           // ==========================================
           return Stack(
             children: [
-              // 🗺️ Map එක
               FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
@@ -212,12 +238,10 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
                   MarkerLayer(markers: markers),
                 ],
               ),
-
-              // 📋 යටින් පෙන්වන Staff List එක
               Positioned(
                 bottom: 0, left: 0, right: 0,
                 child: Container(
-                  height: MediaQuery.of(context).size.height * 0.4, // 40% height of screen
+                  height: MediaQuery.of(context).size.height * 0.4,
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -249,7 +273,6 @@ class _AdminLiveTrackScreenState extends State<AdminLiveTrackScreen> {
     );
   }
 
-  // දත්ත නැතිවිට පෙන්වන UI කොටස
   Widget _buildNoDataWidget() {
     return Center(
       child: Column(
